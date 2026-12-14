@@ -886,6 +886,41 @@ function parse_server_name(view) {
 	update_server_name();
 }
 
+// Names and messages come from players, so they must be escaped before going into innerHTML.
+function escape_html(text) {
+	let div = document.createElement('div');
+	div.textContent = text;
+	return div.innerHTML.replaceAll('"', "&quot;");
+}
+
+// Replaces URLs in an element's text with links. This works on the text and not the HTML, because
+// quotes in a URL could add attributes to the link (onmouseover=...).
+function add_chat_links(element) {
+	let walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+	let nodes = [];
+	while (walker.nextNode()) {
+		if (!walker.currentNode.parentElement.closest(".player_name"))
+			nodes.push(walker.currentNode);
+	}
+	
+	nodes.forEach(function(node) {
+		// the capture group keeps the URLs in the list, at the odd indexes
+		let parts = node.textContent.split(/(https?:\/\/[^\s<]+)/);
+		if (parts.length < 2)
+			return;
+		
+		node.replaceWith(...parts.map(function(part, i) {
+			if (i % 2 == 0)
+				return part;
+			let link = document.createElement('a');
+			link.href = part;
+			link.target = "_blank";
+			link.textContent = part;
+			return link;
+		}));
+	});
+}
+
 function add_message(steamid64, ipStr, name, msg, time, msgType) {
 	let chatbox = document.getElementById('chat_box_messages');
 	const epsilon = 10;
@@ -1000,7 +1035,7 @@ function add_message(steamid64, ipStr, name, msg, time, msgType) {
 				if (i != 0) {
 					playerList += ", ";
 				}
-				playerList += '<span id="' + playerInfo[i].id + '" class="player_name">' + playerInfo[i].name + '</span>';
+				playerList += '<span id="' + escape_html(playerInfo[i].id) + '" class="player_name">' + escape_html(playerInfo[i].name) + '</span>';
 				numPlayers += 1;
 			}
 			
@@ -1012,7 +1047,7 @@ function add_message(steamid64, ipStr, name, msg, time, msgType) {
 			}
 			
 			let timeTaken = format_age(parts[3], false, false);
-			chat_msg.innerHTML = '<div class="map-change-container"><div class="map-change-title"><span class="map-name">' + parts[1] + '</span> -> <span class="map-name">' + parts[2] + '</span> in <span class="map-finish-time">' + timeTaken + '</span></div><div class="players-container">' + playersCounter + playerList + '</div></div>'
+			chat_msg.innerHTML = '<div class="map-change-container"><div class="map-change-title"><span class="map-name">' + escape_html(parts[1]) + '</span> -> <span class="map-name">' + escape_html(parts[2]) + '</span> in <span class="map-finish-time">' + timeTaken + '</span></div><div class="players-container">' + playersCounter + playerList + '</div></div>'
 		}
 	}
 	if (msgType == WEBMSG_CHAT_TYPE_WEB_CLIENTS) {
@@ -1102,14 +1137,10 @@ function add_message(steamid64, ipStr, name, msg, time, msgType) {
 		chat_msg.innerHTML = chat_msg.innerHTML.replace("* ;name; ", "");
 	}
 	else {
-		chat_msg.innerHTML = chat_msg.innerHTML.replace(";name;", chat_name.outerHTML);
+		chat_msg.innerHTML = chat_msg.innerHTML.replace(";name;", () => chat_name.outerHTML);
 	}
 	
-	// replace links with <a> tags
-	chat_msg.innerHTML = chat_msg.innerHTML.replace(
-		/https?:\/\/[^\s<]+/g,
-		url => `<a href="${url}" target="_blank">${url}</a>`
-	);
+	add_chat_links(chat_msg);
 	
 	chat_right_side.appendChild(chat_msg);
 	
