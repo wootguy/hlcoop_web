@@ -62,6 +62,12 @@ const PIE_VALUE_TIPS = {
 	"Unknown": "Players who joined before the server logged this, or whose game didn't answer the server's queries",
 };
 
+// tips for one chart's values, in place of PIE_VALUE_TIPS
+const CHART_VALUE_TIPS = {
+	// the server has logged languages since players could pick them, so no log means no pick
+	language: { "Unknown": "The player never selected a language" },
+};
+
 var g_value_colors = {}; // chart key -> value -> color
 var g_max_legend_rows = {}; // chart key -> the most legend rows it has in any view, for its height
 
@@ -75,7 +81,7 @@ function assign_value_colors() {
 		let shown = new Set();
 		for (const measure of ["players", "hours"]) {
 			for (const scope of scopes) {
-				let counts = ((clients[measure] || {})[scope] || {})[chart.key] || {};
+				let counts = get_chart_counts(chart, measure, scope);
 				let entries = get_pie_entries(chart, counts).entries;
 				g_max_legend_rows[chart.key] = Math.max(g_max_legend_rows[chart.key] || 1, entries.length);
 				for (const [value] of entries) {
@@ -98,6 +104,33 @@ function assign_value_colors() {
 	}
 }
 
+// The players or hours of a chart in one view. The countries come from every join, but the client
+// details start in November 2024 and the languages in December 2024, so those charts count the rest
+// as "Unknown", and every chart adds up to the same total.
+function get_chart_counts(chart, measure, scope) {
+	let clients = g_server_stats.clients;
+	let stats = (clients[measure] || {})[scope] || {};
+	let counts = { ...(stats[chart.key] || {}) };
+	if (chart.key == "country" || chart.key == "realm") {
+		return counts;
+	}
+	let missing = 0;
+	if (measure == "players") {
+		let totals = chart.key == "language" ? clients.language_player_totals : clients.player_totals;
+		if (totals && clients.country_player_totals) {
+			missing = clients.country_player_totals[scope] - totals[scope];
+		}
+	} else {
+		let sum = (c) => Object.values(c || {}).reduce((a, n) => a + n, 0);
+		missing = sum(stats.country) - sum(stats[chart.key]);
+	}
+	// rounding the hours leaves crumbs
+	if (missing > (measure == "players" ? 0 : 0.5)) {
+		counts["Unknown"] = (counts["Unknown"] || 0) + missing;
+	}
+	return counts;
+}
+
 function get_value_colors(key) {
 	return g_value_colors[key] || {};
 }
@@ -110,8 +143,9 @@ function get_pie_entries(chart, counts) {
 	let total = allEntries.reduce((sum, e) => sum + e[1], 0);
 
 	let folded = [];
-	if (chart.top && allEntries.length > chart.top + 1) {
-		folded = allEntries.slice(chart.top);
+	let known = allEntries.filter(e => e[0] != "Unknown");
+	if (chart.top && known.length > chart.top + 1) {
+		folded = known.slice(chart.top);
 	} else if (chart.minShare) {
 		let small = allEntries.filter(e => e[0] != "Unknown" && e[1] < total * chart.minShare);
 		if (small.length > 1) {
@@ -151,7 +185,10 @@ function get_language_name(code) {
 }
 
 function get_value_name(key, value) {
-	if (key == "language" && value != PIE_OTHER) {
+	if (key == "language" && value == "Unknown") {
+		return "Not selected";
+	}
+	if (key == "language" && value != "Unknown" && value != PIE_OTHER) {
 		return get_language_name(value);
 	}
 	if (key == "country" && value != "Unknown" && value != PIE_OTHER) {
@@ -322,8 +359,9 @@ function draw_pie_chart(chart, counts, players, extras) {
 
 	entries.forEach(([value, count], idx) => {
 		let tip = get_tip(value, count);
-		if (PIE_VALUE_TIPS[value]) {
-			tip += "\n" + PIE_VALUE_TIPS[value];
+		let valueTip = (CHART_VALUE_TIPS[chart.key] || {})[value] || PIE_VALUE_TIPS[value];
+		if (valueTip) {
+			tip += "\n" + valueTip;
 		}
 
 		let sweep = total ? count / total * Math.PI * 2 : 0;
@@ -431,15 +469,11 @@ function draw_charts() {
 	let stats = g_server_stats.clients[g_measure][g_scope] || {};
 	let clients = g_server_stats.clients;
 	let players = g_measure == "players" && clients.player_totals ? clients.player_totals[g_scope] : 0;
-	// the countries come from every join, the client details only from November 2024 on
+	// every chart counts the players it has no details for as "Unknown", so they all add up to this
 	let countryPlayers = g_measure == "players" && clients.country_player_totals ? clients.country_player_totals[g_scope] : 0;
 	let extras = [];
 	for (const chart of PIE_CHARTS) {
-		let chartPlayers = chart.key == "country" || chart.key == "realm" ? countryPlayers : players;
-		if (chart.key == "language") {
-			chartPlayers = g_measure == "players" && clients.language_player_totals ? clients.language_player_totals[g_scope] : 0;
-		}
-		let card = draw_pie_chart(chart, stats[chart.key] || {}, chartPlayers, extras);
+		let card = draw_pie_chart(chart, get_chart_counts(chart, g_measure, g_scope), countryPlayers || players, extras);
 		container.appendChild(card);
 
 		// legends as tall as their longest in any view, so changing views doesn't move the charts

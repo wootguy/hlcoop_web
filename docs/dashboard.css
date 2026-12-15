@@ -1295,7 +1295,7 @@ h2 {
 	background-color: rgba(0, 0, 0, 0.5);
 	justify-content: center;
 	align-items: center;
-	z-index: 10;
+	z-index: 30; /* over the Statistics dropdown (common.css) */
 }
 .popup-content {
 	padding: 20px;
@@ -1334,8 +1334,9 @@ h2 {
 }
 #pings_dialog .name {
 	box-sizing: border-box;
-	padding: 0 30px; /* room for the close button */
+	padding: 0 30px 5px 30px; /* room for the close button */
 	margin-bottom: 10px;
+	border-bottom: 1px solid #666; /* like the player profile's */
 	text-align: center;
 	font-size: 32px;
 	filter: drop-shadow(2px 2px 1px #000);
