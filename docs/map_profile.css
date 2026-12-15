@@ -1,0 +1,189 @@
+#map_profile {
+	display: none;
+	background: rgba(0,0,0,0.5);
+	position: fixed;
+	width: 100%;
+	height: 100%;
+	top: 0;
+	left: 0;
+	z-index: 98; /* under player profiles, which open from it */
+	cursor: pointer;
+}
+.porter-link {
+	color: #99CCFF;
+	cursor: pointer;
+}
+.porter-link:hover {
+	color: #D2E6FB;
+}
+#map_profile .content {
+	cursor: initial;
+	position: fixed;
+	top: 50%;
+	left: 50%;
+	transform: translate(-50%, -50%);
+	box-sizing: border-box;
+	width: 760px;
+	max-width: 90%;
+	max-height: 90%;
+	overflow-y: auto;
+	background: #2e1f00;
+	border-radius: 10px;
+	padding: 10px 20px 20px 20px;
+	filter: drop-shadow(0 0 5px #aaa);
+}
+#map_profile .name {
+	text-align: center;
+	font-size: 32px;
+	margin-bottom: 10px;
+	filter: drop-shadow(2px 2px 1px #000);
+	overflow-wrap: anywhere;
+}
+#map_profile .tabs {
+	display: flex;
+	gap: 5px;
+	margin-bottom: 15px;
+	border-bottom: 1px solid #666;
+}
+#map_profile .tab {
+	padding: 5px 15px;
+	font: inherit;
+	font-size: 14px;
+	color: #ddd;
+	background: #111;
+	border: 1px solid #666;
+	border-bottom: none;
+	border-radius: 5px 5px 0 0;
+	cursor: pointer;
+}
+#map_profile .tab:hover {
+	background: #333;
+}
+#map_profile .tab.selected {
+	color: #ffaa00;
+	font-weight: bold;
+	background: #553a00;
+}
+/* The overview always sets the height, even while hidden, so the popup doesn't resize (and move the
+   tabs) when switching. The briefing fills the same space and scrolls. */
+#map_profile .tab_panels {
+	position: relative;
+	min-height: 300px;
+}
+#map_profile .tab_panel {
+	visibility: hidden;
+}
+#map_profile .tab_panel.selected {
+	visibility: visible;
+}
+#map_profile .info_container {
+	display: flex;
+	align-items: flex-start;
+	gap: 20px;
+}
+#map_profile .thumb_container {
+	flex: none;
+	width: 256px;
+	max-width: 100%;
+	border: 1px solid black;
+	background: black;
+	filter: drop-shadow(0 0 3px #aaa);
+}
+#map_profile .map_thumb {
+	display: block;
+	width: 100%;
+	height: 192px;
+	object-fit: contain;
+}
+#map_profile .map_details {
+	flex: 1;
+	min-width: 0;
+	font-size: 14px;
+}
+#map_profile .details_table {
+	width: 100%;
+	background: #111;
+	border: 1px solid #666;
+	border-collapse: collapse;
+}
+#map_profile .details_table td {
+	padding: 3px 5px;
+}
+#map_profile .details_table td:nth-child(1) {
+	width: 90px;
+	font-weight: bold;
+	color: #ffaa00;
+	white-space: nowrap;
+}
+#map_profile .map_link {
+	overflow-wrap: anywhere;
+}
+#map_profile .map_link a, #map_profile .map_link a:visited {
+	color: #1a9fff;
+}
+#map_profile .rating.positive {
+	color: #4e4;
+}
+#map_profile .rating.negative {
+	color: #f55;
+}
+#map_profile .rate-count, #map_profile .play-count {
+	font-size: 11px;
+	color: #bbb;
+	padding-left: 10px;
+}
+#map_profile .series_header {
+	font-size: 18px;
+	text-align: center;
+	margin: 15px 0 5px 0;
+	color: #ffaa00;
+}
+#map_profile .series_list {
+	margin: 0;
+	padding: 0 0 0 40px;
+	max-height: 270px;
+	overflow-y: auto;
+	background: #111;
+	border: 1px solid #666;
+}
+#map_profile .series_list li {
+	padding: 3px 5px;
+	overflow-wrap: anywhere;
+}
+#map_profile .series_list li.selected {
+	color: #ffaa00;
+	font-weight: bold;
+}
+#map_profile .briefing {
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	overflow-y: auto;
+	padding: 8px;
+	background: #111;
+	border: 1px solid #666;
+	font-family: monospace;
+	font-size: 12px;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	tab-size: 4;
+}
+
+/* phones */
+@media (max-width: 800px) {
+	#map_profile .name {
+		font-size: 24px;
+	}
+	#map_profile .info_container {
+		flex-direction: column;
+		align-items: center;
+	}
+	#map_profile .map_details {
+		width: 100%;
+	}
+	#map_profile .series_list {
+		max-height: none;
+	}
+}

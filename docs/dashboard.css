@@ -690,6 +690,7 @@ h2 {
 	border: 1px solid #a80;
 	position: relative;
 	z-index: auto;
+	cursor: pointer;
 }
 #content.wide .map_container, #content.hide_maps .map_container {
 	width: 215px;
@@ -1494,6 +1495,10 @@ h2 {
 	color: #fa0;
 	background: #000;
 	padding: 0 5px;
+	cursor: pointer;
+}
+.map-change-container .map-name:hover {
+	color: #fd7;
 }
 .map-change-container .players-container {
 	margin-top: 10px;
@@ -1560,7 +1565,8 @@ body.live_maximized #content > :not(#content-container),
 body.live_maximized #content:not(.compact) #content-container > :not(#map_list_container),
 body.live_maximized #content:not(.compact) #map_list_container > :not(#live_view),
 body.live_maximized #content.compact #content-container > :not(#live_view),
-body.live_maximized #player_profile {
+body.live_maximized #player_profile,
+body.live_maximized #map_profile {
 	display: none !important;
 }
 /* #content.compact is in the selector too, so this wins over the phone layout's panel */

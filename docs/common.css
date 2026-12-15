@@ -93,3 +93,31 @@ body {
 	margin: 5px 0;
 	color: inherit;
 }
+
+/* player and map profiles */
+.profile_close {
+	position: absolute;
+	top: 8px;
+	right: 8px;
+	z-index: 1;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	font-family: inherit;
+	font-size: 28px;
+	line-height: 30px;
+	color: #ddd;
+	background: none;
+	border: none;
+	border-radius: 5px;
+	cursor: pointer;
+}
+.profile_close:hover {
+	color: #fff;
+	background: #553a00;
+}
+#player_profile .name, #map_profile .name {
+	box-sizing: border-box;
+	padding-left: 30px; /* room for the close button */
+	padding-right: 30px;
+}

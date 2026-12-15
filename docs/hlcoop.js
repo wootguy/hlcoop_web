@@ -15,7 +15,6 @@ var g_reset_table_timer;
 var g_mouseover_state = false;
 var g_auth_params;
 var g_auth_token;
-var g_map_data = {}; // information about each map (link)
 var g_web_clients = []; // list of steam ids
 // steam id string -> { lastActive: Date.now() timestamp or 0, hltv: watching the stream,
 // hltvLoading: can't spectate properly yet, hltvBackground: still loading other files }
@@ -1124,6 +1123,12 @@ function add_message(steamid64, ipStr, name, msg, time, msgType) {
 	for (let i = 0; i < nametags.length; i++) {
 		nametags[i].addEventListener('click', open_player_profile);
 	}
+	
+	// map change messages
+	chat_container.querySelectorAll(".map-change-title .map-name").forEach(function(div) {
+		div.setAttribute("map", div.textContent);
+		div.addEventListener('click', map_clicked);
+	});
 	
 	let avatar = chat_container.getElementsByClassName("avatar")[0];
 	if (avatar)
@@ -2261,20 +2266,19 @@ function parse_map_info(view) {
 	update_current_next_maps();
 }
 
-function get_map_dat(mapname) {
-	for (let i = 0; i < g_map_data.length; i++) {
-		let map_dat = g_map_data[i];
-		
-		for (let k = 0; k < map_dat.maps.length; k++) {
-			if (map_dat.maps[k] == mapname) {
-				return map_dat;
-			}
-		}
+// the click handler of every map box, and of map names in chat
+function map_clicked(ev) {
+	if (ev.defaultPrevented) {
+		return; // a rating button was clicked
+	}
+	ev.preventDefault();
+	
+	let map = ev.currentTarget.getAttribute("map");
+	if (!map || map == "undefined") {
+		return; // the server hasn't sent the map yet
 	}
 	
-	let maps = [];
-	let link = "";
-	return {maps, link};
+	open_map_profile(map, g_map_cycle.find(series => series.includes(map)));
 }
 
 function get_first_map_in_series(mapname) {
@@ -2439,10 +2443,7 @@ function update_map_data() {
 		}
 
 		let map = div.getAttribute("map");
-		let dat = get_map_dat(map);
 		let first_map = get_first_map_in_series(map);
-		
-		div.href = "http://scmapdb.wikidot.com/map:" + dat.link;
 		
 		let title = div.getElementsByClassName("map_title")[0]; 
 		title.title = map;
@@ -2505,7 +2506,8 @@ function update_map_data() {
 		fav.setAttribute("map", first_map);
 		dislike.setAttribute("map", first_map);
 		
-		div.target = "_blank";
+		div.removeEventListener('click', map_clicked);
+		div.addEventListener('click', map_clicked);
 		div.removeEventListener('mouseover', map_mouse_over);
 		div.addEventListener('mouseover', map_mouse_over);
 		div.removeEventListener('mouseout', map_mouse_out);
@@ -3335,7 +3337,6 @@ function change_server() {
 	g_player_clients = {};
 	g_server_name = g_settings.server;
 	g_selected_map = "";
-	g_map_data = {};
 	g_web_clients = [];
 	g_web_client_status = {};
 	g_guest_names = [];
@@ -3502,6 +3503,7 @@ async function setup() {
 	load_settings();
 	
 	await load_shared_html();
+	await load_map_profile_html();
 	await load_chatsounds();
 	await load_bans();
 	
@@ -3528,7 +3530,6 @@ async function setup() {
 	preload_image("icon/steam_legacy.png");
 	preload_image("icon/xash3d.png");
 	
-	g_map_data = await downloadJson("mapdb.json");
 	update_map_data();
 	
 	setInterval(update_map_timer, 1000, -1);

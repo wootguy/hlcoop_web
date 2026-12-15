@@ -2,10 +2,12 @@
 <html>
 	<head>
 		<link rel="shortcut icon" type="image/x-icon" href="icon/favicon.ico">
-		<script type="text/javascript" src="shared.js"></script>
-		<script type="text/javascript" src="map_stats.js"></script>
-		<link rel="stylesheet" href="common.css">
+		<script type="text/javascript" src="shared.js?v=25"></script>
+		<script type="text/javascript" src="map_stats.js?v=17"></script>
+		<link rel="stylesheet" href="common.css?v=10">
 		<link rel="stylesheet" href="stats.css">
+		<link rel="stylesheet" href="map_profile.css?v=6">
+		<link rel="stylesheet" href="player_profile.css?v=9">
 		<style>			
 			#stats_table td:first-child, #stats_table th:first-child {
 				width: 35px;
@@ -38,10 +40,27 @@
 			#stats_table td:nth-child(5), #stats_table th:nth-child(5) {
 				width: 90px;
 			}
-			#stats_table td:nth-child(6), #stats_table th:nth-child(6) {
+			#stats_table td:nth-child(7), #stats_table th:nth-child(7) {
 				width: 120px;
 			}
+			#stats_table td:nth-child(6), #stats_table th:nth-child(6) {
+				width: 90px;
+			}
+			#stats_table .porters {
+				display: block;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+				max-width: 86px;
+				padding-right: 4px;
+			}
 			
+			#stats_table .rating.positive {
+				color: #4e4;
+			}
+			#stats_table .rating.negative {
+				color: #f55;
+			}
 			#stats_table .rate-count, #stats_table .play-count {
 				font-size: 11px;
 				color: #bbb;
@@ -97,9 +116,10 @@
 						<th>Map</th>
 						<th title="Overall rating for this map, calulated from individual player ratings.
 
-Ratings don't fully correlate to map quality and player opinions. The rating system exists for controlling how often a map gets replayed. Players sometimes rate maps down simply because they're overplaying it. I'll often favorite new maps just because they're new, or dislike one of my favorites to keep it fresh. pizza san, however, is indeed the best map." class="sort sort-rating asc">Rating<span class="asc"> ^</span><span class="dsc"> v</span></th>
+Ratings don't fully correlate to map quality and player opinions. The rating system exists for controlling how often a map gets replayed. Players sometimes rate maps down simply because they're overplaying it. I'll often favorite new maps just because they're new, or dislike one of my favorites to keep it fresh. pizza san, however, is indeed the best map." class="sort sort-rating">Rating<span class="asc"> ^</span><span class="dsc"> v</span></th>
 						<th title="How often 2+ players complete this map without using RTV." class="sort sort-plays">Win rate<span class="asc"> ^</span><span class="dsc"> v</span></th>
 						<th title="Median time taken to complete the map." class="sort sort-time">Duration<span class="asc"> ^</span><span class="dsc"> v</span></th>
+						<th title="Who ported this map. For maps made for Half-Life, who made it.">Porter(s)</th>
 						<th title="When this map was first uploaded to the server" class="sort sort-uploaded">Installed<span class="asc"> ^</span><span class="dsc"> v</span></th>
 					</thead>
 					<tbody></tbody>
@@ -111,6 +131,7 @@ Ratings don't fully correlate to map quality and player opinions. The rating sys
 			Last updated: <span id="update_time">???</span>			
 		</div>
 		
+		<div id="map_profile"></div>
 		<div id="player_profile"></div>
 	</body>
 </html>

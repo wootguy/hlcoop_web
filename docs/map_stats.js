@@ -1,9 +1,15 @@
 var g_map_stats = [];
 var g_filtered_map_stats = [];
-var g_map_info = {};
 var g_server_name = "Half-Life Co-op";
 var g_update_time = 0;
 var result_offset = 0;
+
+// for the player profiles of porters
+var g_player_states = {};
+var g_map_total = 0;
+var g_steamid = 0;
+var g_is_stats_page = true;
+var g_player_clients = {};
 
 function refresh_update_time() {
 	let timeText = new Date(g_update_time*1000).toLocaleString(undefined, {
@@ -30,7 +36,9 @@ async function load_misc_data() {
 		const parts = line.split("=");
 		const val = parts[1];
 		
-		if (parts[0] == "server_name") {
+		if (parts[0] == "maps") {
+			g_map_total = parseInt(val);
+		} else if (parts[0] == "server_name") {
 			g_server_name = val;
 			console.log("Server name: " + g_server_name);
 		}
@@ -38,6 +46,21 @@ async function load_misc_data() {
 	
 	document.getElementById('tab_title').textContent = "Map stats - " + g_server_name;
 	document.getElementById('server_name').textContent = g_server_name;
+}
+
+async function init_player_profile() {
+	await load_shared_html();
+	
+	let player_profile = document.getElementById("player_profile");
+	player_profile.addEventListener('click', function() {
+		player_profile.style.display = "none";
+		player_profile.getElementsByClassName("avatar_img")[0].src = "icon/blank.png";
+		player_profile.getElementsByClassName("spray_img")[0].src = "icon/blank.png";
+		player_profile.getElementsByClassName("pmodel_img")[0].src = "icon/blank.png";
+	});
+	player_profile.getElementsByClassName("content")[0].addEventListener('click', function(event) {
+		event.stopPropagation();
+	});
 }
 
 function load_page() {	
@@ -166,7 +189,8 @@ function search_filter() {
 	
 	g_filtered_map_stats = [];
 	for (let i = 0; i < g_map_stats.length; i++) {
-		if (searchText.length && !g_map_stats[i].name.toLowerCase().includes(searchText)) {
+		let dat = g_map_stats[i];
+		if (searchText.length && !dat.name.toLowerCase().includes(searchText) && !dat.porters.toLowerCase().includes(searchText)) {
 			continue;
 		}
 
@@ -180,107 +204,56 @@ function update_stat_table() {
 	let table = document.getElementById('stats_table').querySelector('tbody');	
 	
 	table.innerHTML = "";
-	let today = Math.floor(Date.now() / 1000);
 	
 	for (let i = result_offset; i < g_filtered_map_stats.length && i < result_offset + results_per_page; i++) {
 		let dat = g_map_stats[g_filtered_map_stats[i]];
 		
 		let row = table.insertRow(table.rows.length);
-		row.innerHTML = "<tr><td></td><td><a target=\"_blank\" class=\"map-link\"></a></td><td><span class=\"rating\"></span><span class=\"rate-count\"></span></td><td><span class=\"winrate\"></span><span class=\"play-count\"></span></td><td></td><td></td></tr>";
+		row.innerHTML = "<tr><td></td><td><a class=\"map-link\"></a></td><td><span class=\"rating\"></span><span class=\"rate-count\"></span></td><td><span class=\"winrate\"></span><span class=\"play-count\"></span></td><td></td><td><span class=\"porters\"></span></td><td></td></tr>";
 		
 		row.cells[0].textContent = i+1;
 		row.cells[1].getElementsByClassName("map-link")[0].textContent = dat.name;
-		row.cells[1].getElementsByClassName("map-link")[0].href = "http://scmapdb.wikidot.com/map:" + dat.link;
+		row.cells[1].getElementsByClassName("map-link")[0].addEventListener("click", function() {
+			open_map_profile(dat.name, dat.maps.length ? dat.maps : undefined, dat);
+		});
 		row.cells[1].title = (dat.maps.length == 1 ? "" : dat.maps.length + " map series:\n") + dat.maps.join("\n");
 		row.cells[2].getElementsByClassName("rating")[0].textContent = dat.rating;
+		row.cells[2].getElementsByClassName("rating")[0].classList.toggle("positive", dat.likefavs > dat.dislikes);
+		row.cells[2].getElementsByClassName("rating")[0].classList.toggle("negative", dat.likefavs < dat.dislikes);
 		row.cells[2].getElementsByClassName("rate-count")[0].textContent = "/" + (dat.likefavs + dat.dislikes);
-		row.cells[2].title = "Total ratings: " + (dat.likefavs + dat.dislikes)
-							+ "\nPositive: " + dat.likefavs
-							+ "\nNegative: " + dat.dislikes;
+		row.cells[2].title = get_map_rating_tip(dat);
 		row.cells[3].getElementsByClassName("winrate")[0].textContent = dat.win_rate + "%";
 		row.cells[3].getElementsByClassName("play-count")[0].textContent = "/" + dat.plays;
-		row.cells[3].title = "Plays: " + dat.plays + "\nRTVs: " + dat.rtvs;
+		row.cells[3].title = get_map_plays_tip(dat);
 		
-		if (dat.median_time != 0) {			
-			row.cells[4].textContent = format_age(dat.median_time, false, false, 2);
-			
-			// leaving out the fastest time for now because it's counting the times I did a changelevel command
-			// to test something and there's no way to differentiate that from normal level changes
-			//row.cells[4].title = "Median: " + format_age(dat.median_time, false, true, 2)
-			//					+ "\nFastest: " + format_age(dat.fastest_time, false, true, 2);
-			
-			row.cells[4].title = format_age(dat.median_time, false, true, 2)
-		} else {
-			row.cells[4].textContent = "--";
-			row.cells[4].title = "This map has never been completed. The map may be new, or another map was appended to this series."
-		}
-		
-		let firstSeenDate = new Date(dat.first_seen*1000);		
-		if (dat.first_seen == 0) {
-			firstSeenDate = new Date(); // new state just joined today
-		}
-		let firstSeenText = firstSeenDate.toLocaleString(undefined, {
-			year: 'numeric', 
-			month: 'short', 
-			day: 'numeric'
-		});
-		let firstSeenAge = today - dat.first_seen;
-		if (firstSeenAge < 60*60*24) {
-			row.cells[5].textContent = "Today";
-		} else {
-			row.cells[5].textContent = format_age(firstSeenAge, true, true) + " ago";
-			row.cells[5].title = firstSeenText;
-		}
+		show_map_duration(row.cells[4], dat);
+		show_porters(row.cells[5].getElementsByClassName("porters")[0], dat.porters);
+		row.cells[5].title = dat.porters;
+		show_map_install_date(row.cells[6], dat);
 	}
 }
 
 async function setup() {	
 	await load_misc_data();
 
-	const url = g_server_config.fastdl_url + "files/map_stats.json?t=" + Date.now();
+	await load_map_profile_html();
+	await init_player_profile();
+	load_bans();
 	
-	let map_infos = await downloadJson("mapdb.json");
-	for (let i = 0; i < map_infos.length; i++) {
+	let map_info = await load_map_info();
+	let data = await load_map_stats();
+	if (data) {
+		for (const value of Object.values(data["maps"])) {
+			let info = map_info[value.name];
+			value["maps"] = info ? info.maps : [];
+			// a map no one ported was made for Half-Life, so its author is shown in place of its porters
+			value["porters"] = (info && (info.porters || info.authors)) || "";
+			g_map_stats.push(value);
+		}
 		
-		let first_map = map_infos[i].maps[0];
-		g_map_info[first_map] = {
-			link: map_infos[i].link,
-			maps: map_infos[i].maps
-		};
+		g_update_time = data["time"];
 	}
 	
-	await fetch(url)
-		.then(response => response.json())
-		.then(data => {			
-			for (const [key, value] of Object.entries(data["maps"])) {
-				value["name"] = key;
-				
-				let total_ratings = value["likes"] + value["favorites"] + value["dislikes"];
-				if (total_ratings > 0) {
-					let shift = value["likes"] + value["favorites"] - value["dislikes"];
-					value["rating"] = shift > 0 ? "+" + shift : shift;
-				}
-				else
-					value["rating"] = 0;
-				
-				value["win_rate"] = 100 - Math.round((value["rtvs"] / value["plays"]) * 100);
-				value["likefavs"] = value["likes"] + value["favorites"];
-				if (key in g_map_info) {
-					value["link"] = g_map_info[key].link;
-					value["maps"] = g_map_info[key].maps;
-				} else {
-					value["link"] = "";
-					value["maps"] = [];
-				}
-				g_map_stats.push(value);
-			}
-			
-			g_update_time = data["time"];
-		})
-		.catch(error => {
-			console.error('Failed to load JSON:', error);
-		});
-		
 	refresh_update_time();
 	setInterval(refresh_update_time, 1000, -1);
 	
@@ -305,7 +278,7 @@ async function setup() {
 	
 	init_common();
 	
-	sort_rating();
+	sort_uploaded(); // newest maps first
 	search_filter();
 }
 

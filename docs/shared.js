@@ -156,11 +156,19 @@ function hash_code(str) {
 	return hash;
 }
 
+// The close button does the same thing as clicking outside the profile, which each page handles.
+function init_profile_close_button(profile) {
+	profile.getElementsByClassName("profile_close")[0].addEventListener('click', function() {
+		profile.click();
+	});
+}
+
 async function load_shared_html() {
-	await fetch("player_profile.html")
+	await fetch("player_profile.html?v=2")
 	  .then(res => res.text())
 	  .then(html => {
 		document.getElementById("player_profile").innerHTML = html;
+		init_profile_close_button(document.getElementById("player_profile"));
 	});
 }
 
@@ -220,7 +228,8 @@ function load_profile_mutes() {
 	}
 }
 
-function open_player_profile(event) {
+// state = the player's state, if it isn't in g_player_states
+function open_player_profile(event, state) {
 	let clickedId = event.currentTarget.getAttribute("id");
 	if (!clickedId)
 		clickedId = event.currentTarget.parentElement.parentElement.getAttribute("steamid");
@@ -228,7 +237,9 @@ function open_player_profile(event) {
 	g_opened_profile_id = clickedId;
 	let is_own_profile = clickedId == g_steamid;
 
-	const state = g_player_states[clickedId];
+	if (!state) {
+		state = g_player_states[clickedId];
+	}
 	const avatar = "https://avatars.steamstatic.com/" + state.steamAvatar;
 	let spray = g_server_config.fastdl_url + "sprays/" + clickedId + ".png";
 	let firstSeenDate = new Date(state.firstSeen*1000);
@@ -276,6 +287,9 @@ function open_player_profile(event) {
 	const lang = (state.language in g_languages) ? g_languages[state.language] : state.language;
 	let percentPlayed = Math.floor((state.mapsPlayed / g_map_total) * 100);
 	let mapsPlayed = state.mapsPlayed + " / " + g_map_total + " (" + percentPlayed + "%)";
+	if (!g_map_total) {
+		mapsPlayed = "" + state.mapsPlayed; // the map count isn't known yet
+	}
 	let steamlink = "<a href=\"https://steamcommunity.com/profiles/" + clickedId + "\" target=\"_blank\">" + steamid64_to_steamid(clickedId) + "</a>";
 	
 	let clientStr = "Unknown";
@@ -423,6 +437,387 @@ async function downloadJson(url) {
 	} catch (error) {
 		console.error('Error downloading or parsing JSON:', error);
 	}
+}
+
+// Map info, loaded once: first map of each series -> { maps, link, category, authors, porters }
+var g_map_info_promise;
+function load_map_info() {
+	if (!g_map_info_promise) {
+		g_map_info_promise = downloadJson("mapdb.json").then(data => {
+			let info = {};
+			if (data) {
+				for (let i = 0; i < data.length; i++) {
+					info[data[i].maps[0]] = data[i];
+				}
+			} else {
+				g_map_info_promise = undefined; // failed, try again next time
+			}
+			return info;
+		});
+	}
+	return g_map_info_promise;
+}
+
+// The text shown for a map's porters, from its mapdb.json entry (undefined if it has none).
+// Returns "" if they aren't known.
+function get_map_porters_text(info) {
+	if (info && info.authors && !info.porters) {
+		return "N/A"; // a map with a known author that no one ported was made for Half-Life
+	}
+	return (info && info.porters) || "";
+}
+
+// Steam IDs of the porters whose names open their player profiles, by lowercase name
+const g_porter_ids = {
+	"mmm": "76561197973813289",
+	"w00tguy": "76561197970806204",
+	"wayne": "76561198258095400",
+	"inbachi": "76561198144402303",
+	"white knight": "76561197962405042",
+	"sniperhawk": "76561197990314009",
+	"glitch31415": "76561199447039556",
+};
+
+// Downloads the player database, for the profiles of players the page has no state for.
+// Returns a promise of the states by steam ID (empty if the download fails), loaded once.
+var g_player_db_promise;
+function load_player_db() {
+	if (!g_player_db_promise) {
+		g_player_db_promise = parse_player_db().catch(error => {
+			console.error("Failed to load the player database:", error);
+			g_player_db_promise = undefined; // try again next time
+			return {};
+		});
+	}
+	return g_player_db_promise;
+}
+
+async function parse_player_db() {
+	let states = {};
+	const url = g_server_config.fastdl_url + "files/playerdb_all.txt?t=" + Date.now();
+	const res = await fetch(url);
+	const text = await res.text();
+	const lines = text.split(/\r?\n/);
+	const salt = new Date().getTime();
+	
+	for (const line of lines) {
+		const parts = line.split("\\");
+		
+		if (parts.length < 12) {
+			continue;
+		}
+		
+		let aliases = [];
+		for (let i = 12; i < parts.length; i += 4) {
+			aliases.push({
+				firstUsed: parseInt(parts[i]),
+				lastUsed: parseInt(parts[i+1]),
+				timeUsed: parseInt(parts[i+2]),
+				name: parts[i+3]
+			});
+		}
+		
+		let id = BigInt(parts[0]);
+		states[id] = {
+			id: id,
+			mapsPlayed: parts[1],
+			mapsMultiPlayed: parts[2],
+			totalPlayTime: parts[3],
+			recentPlayTime: parts[4],
+			firstSeen: parts[5],
+			lastSeen: parts[6],
+			model: parts[7],
+			steamAvatar: parts[8],
+			steamName: parts[9],
+			language: parts[10],
+			name: parts[11],
+			aliases: aliases,
+			salt: salt
+		};
+	}
+	return states;
+}
+
+// Opens a porter's player profile, from the page's player states if it has one for them,
+// otherwise from the player database.
+async function open_porter_profile(steamid) {
+	let state = g_player_states[steamid];
+	if (!state) {
+		state = (await load_player_db())[steamid];
+	}
+	if (state) {
+		open_player_profile({ currentTarget: { getAttribute: () => steamid } }, state);
+	}
+}
+
+// Fills the element with the porters' names, the ones with known profiles clickable.
+function show_porters(elem, porters) {
+	elem.textContent = "";
+	// names are separated by commas, and may be followed by a note in brackets, like "Name (Sven port)"
+	for (const part of porters.split(/(,\s*)/)) {
+		let match = part.match(/^(.*?)(\s*\(.*\))?$/);
+		let steamid = g_porter_ids[match[1].toLowerCase()];
+		if (!steamid) {
+			elem.appendChild(document.createTextNode(part));
+			continue;
+		}
+		
+		let link = document.createElement("span");
+		link.className = "porter-link";
+		link.textContent = match[1];
+		link.addEventListener("click", () => open_porter_profile(steamid));
+		elem.appendChild(link);
+		if (match[2]) {
+			elem.appendChild(document.createTextNode(match[2]));
+		}
+	}
+}
+
+// Downloads the stats of every map, with the values the map stats page and map profiles show.
+// Stats are per series, by the name of its first map. Returns undefined if the download fails.
+async function load_map_stats() {
+	let data = await downloadJson(g_server_config.fastdl_url + "files/map_stats.json?t=" + Date.now());
+	if (!data) {
+		return undefined;
+	}
+	
+	for (const [key, value] of Object.entries(data["maps"])) {
+		value["name"] = key;
+		value["likefavs"] = value["likes"] + value["favorites"];
+		
+		let shift = value["likefavs"] - value["dislikes"];
+		value["rating"] = shift > 0 ? "+" + shift : shift;
+		value["win_rate"] = 100 - Math.round((value["rtvs"] / value["plays"]) * 100);
+	}
+	
+	return data;
+}
+
+function get_map_rating_tip(dat) {
+	return "Total ratings: " + (dat.likefavs + dat.dislikes)
+		+ "\nPositive: " + dat.likefavs
+		+ "\nNegative: " + dat.dislikes;
+}
+
+function get_map_plays_tip(dat) {
+	return "Plays: " + dat.plays + "\nRTVs: " + dat.rtvs;
+}
+
+function show_map_duration(div, dat) {
+	if (dat.median_time != 0) {
+		div.textContent = format_age(dat.median_time, false, false, 2);
+		
+		// leaving out the fastest time for now because it's counting the times I did a changelevel command
+		// to test something and there's no way to differentiate that from normal level changes
+		//div.title = "Median: " + format_age(dat.median_time, false, true, 2)
+		//					+ "\nFastest: " + format_age(dat.fastest_time, false, true, 2);
+		
+		div.title = format_age(dat.median_time, false, true, 2);
+	} else {
+		div.textContent = "--";
+		div.title = "This map has never been completed. The map may be new, or another map was appended to this series.";
+	}
+}
+
+function show_map_install_date(div, dat) {
+	let age = Math.floor(Date.now() / 1000) - dat.first_seen;
+	if (dat.first_seen == 0 || age < 60*60*24) {
+		div.textContent = "Today";
+		div.title = "";
+	} else {
+		div.textContent = format_age(age, true, true) + " ago";
+		div.title = new Date(dat.first_seen*1000).toLocaleString(undefined, {
+			year: 'numeric', 
+			month: 'short', 
+			day: 'numeric'
+		});
+	}
+}
+
+async function load_map_profile_html() {
+	let map_profile = document.getElementById("map_profile");
+	let res = await fetch("map_profile.html?v=10");
+	map_profile.innerHTML = await res.text();
+	init_profile_close_button(map_profile);
+	
+	map_profile.addEventListener('click', function() {
+		map_profile.style.display = "none";
+		g_opened_map_profile = "";
+	});
+	map_profile.querySelectorAll(".tab").forEach(function(tab) {
+		tab.addEventListener('click', function() {
+			select_map_profile_tab(tab.getAttribute("tab"));
+		});
+	});
+	map_profile.getElementsByClassName("content")[0].addEventListener('click', function(event) {
+		event.stopPropagation();
+	});
+}
+
+// Downloads a map's mission briefing from fastdl. Returns "" if it doesn't have one.
+async function load_map_briefing(mapname) {
+	// in the order that the game server looks for them
+	let files = await Promise.all(["_motd", "", "_readme"].map(async function(suffix) {
+		try {
+			let res = await fetch(g_server_config.fastdl_url + "maps/" + encodeURIComponent(mapname) + suffix + ".txt");
+			if (!res.ok) {
+				return "";
+			}
+			let data = await res.arrayBuffer();
+			try {
+				return new TextDecoder("utf-8", { fatal: true }).decode(data);
+			} catch (e) {
+				return new TextDecoder("windows-1252").decode(data); // most old maps
+			}
+		} catch (e) {
+			return "";
+		}
+	}));
+	
+	// without the blank lines at the start and end
+	let text = files.find(text => text.trim().length) || "";
+	return text.replace(/^(\s*\n)+/, "").trimEnd();
+}
+
+function select_map_profile_tab(name) {
+	let map_profile = document.getElementById("map_profile");
+	map_profile.querySelectorAll(".tab").forEach(function(tab) {
+		tab.classList.toggle("selected", tab.getAttribute("tab") == name);
+	});
+	map_profile.querySelectorAll(".tab_panel").forEach(function(panel) {
+		panel.classList.toggle("selected", panel.classList.contains(name));
+	});
+}
+
+var g_opened_map_profile = "";
+
+// series = every map in the map's series, if known. Otherwise it comes from mapdb.json.
+// stats = the map's entry from load_map_stats, if already loaded. Otherwise it's downloaded.
+async function open_map_profile(mapname, series, stats) {
+	let map_profile = document.getElementById("map_profile");
+	let get = (name) => map_profile.getElementsByClassName(name)[0];
+	if (!get("content")) {
+		return; // map_profile.html hasn't loaded yet
+	}
+	
+	let first_map = series && series.length ? series[0] : mapname;
+	g_opened_map_profile = mapname;
+	
+	// hidden until it loads, so the last profile's preview isn't shown meanwhile (its container is black)
+	let thumb = get("map_thumb");
+	let thumb_url = new URL("img/" + first_map + ".jpg", document.baseURI).href;
+	if (thumb.src != thumb_url || !thumb.complete || !thumb.naturalWidth) {
+		thumb.style.visibility = "hidden";
+		thumb.onload = function() {
+			thumb.style.visibility = "";
+		};
+		thumb.onerror = function() {
+			thumb.onerror = null;
+			thumb.src = "img/missing_preview.png";
+		};
+		thumb.src = thumb_url;
+	}
+	
+	let show_series = function(maps) {
+		let list = get("series_list");
+		list.innerHTML = "";
+		for (let i = 0; i < maps.length; i++) {
+			let item = document.createElement("li");
+			item.textContent = maps[i];
+			item.classList.toggle("selected", maps[i] == mapname);
+			list.appendChild(item);
+		}
+		get("series_count").textContent = maps.length;
+		get("series_container").classList.toggle("hidden", maps.length < 2);
+	};
+	
+	let stat_names = ["rating", "winrate", "duration", "installed"];
+	let show_stat_text = function(text) {
+		stat_names.forEach(function(name) {
+			get(name).textContent = text;
+			get(name).title = "";
+		});
+		get("rate-count").textContent = "";
+		get("rating_cell").title = "";
+		get("rating").classList.remove("positive", "negative");
+		get("play-count").textContent = "";
+		get("winrate_cell").title = "";
+	};
+	
+	get("name").textContent = mapname;
+	get("map_link").textContent = "Loading...";
+	get("category").textContent = "Loading...";
+	get("authors").textContent = "Loading...";
+	get("porters").textContent = "Loading...";
+	show_series(series || []);
+	show_stat_text("Loading...");
+	get("briefing").textContent = "";
+	get("briefing_tab").classList.add("hidden"); // until a briefing is found
+	select_map_profile_tab("info_container");
+	map_profile.style.display = "block";
+	get("content").scrollTop = 0;
+	get("series_list").scrollTop = 0;
+	
+	load_map_briefing(mapname).then(async function(text) {
+		if (!text && first_map != mapname) {
+			text = await load_map_briefing(first_map); // often only the first map in a series has one
+		}
+		if (!text || g_opened_map_profile != mapname) {
+			return;
+		}
+		get("briefing").textContent = text;
+		get("briefing_tab").classList.remove("hidden");
+		get("briefing").scrollTop = 0;
+	});
+	
+	load_map_info().then(function(map_info) {
+		if (g_opened_map_profile != mapname) {
+			return; // closed, or another map's profile was opened
+		}
+		
+		let info = map_info[first_map];
+		if (!series && info) {
+			show_series(info.maps);
+		}
+		
+		get("category").textContent = (info && info.category) || "Not available";
+		get("authors").textContent = (info && info.authors) || "Not available";
+		show_porters(get("porters"), get_map_porters_text(info) || "Not available");
+		
+		get("map_link").textContent = "";
+		if (info && info.link) {
+			let link = document.createElement("a");
+			link.href = "http://scmapdb.wikidot.com/map:" + info.link;
+			link.target = "_blank";
+			link.textContent = info.link;
+			get("map_link").appendChild(link);
+		} else {
+			get("map_link").textContent = "Not available";
+		}
+	});
+	
+	if (!stats) {
+		let data = await load_map_stats();
+		if (g_opened_map_profile != mapname) {
+			return;
+		}
+		stats = data ? data["maps"][first_map] : undefined;
+	}
+	if (!stats) {
+		show_stat_text("Not available");
+		return;
+	}
+	
+	get("rating").textContent = stats.rating;
+	get("rating").classList.toggle("positive", stats.likefavs > stats.dislikes);
+	get("rating").classList.toggle("negative", stats.likefavs < stats.dislikes);
+	get("rate-count").textContent = "/" + (stats.likefavs + stats.dislikes);
+	get("rating_cell").title = get_map_rating_tip(stats);
+	get("winrate").textContent = stats.win_rate + "%";
+	get("play-count").textContent = "/" + stats.plays;
+	get("winrate_cell").title = get_map_plays_tip(stats);
+	show_map_duration(get("duration"), stats);
+	show_map_install_date(get("installed"), stats);
 }
 
 function init_common() {
