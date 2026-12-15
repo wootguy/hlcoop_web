@@ -28,6 +28,7 @@ const PING_HISTORY_MAX = 100; // pings kept in the history
 const PING_SOUND_COOLDOWN = 1000; // so a burst of pings plays one sound
 const PING_NEXT_MAP_FRACTION = 0.5; // of the current map's median time, before pinging for the next map
 const PING_NEXT_MAP_SERIES_DELAY = 2*60; // seconds into a series' last map, which has no median time of its own
+const PING_NO_SOUND = "none"; // the Sound choice for pinging silently
 const WEBMSG_CHAT_TYPE_PING = 258; // a message added by a ping that wasn't for a chat message
 
 var g_ping_history = []; // {id, time, text, map, read}, oldest first
@@ -75,7 +76,7 @@ function get_ping_settings() {
 		if (s.sound != undefined) {
 			s[key] = s.sound; // from when one sound was used for every ping
 		}
-		if (!PING_SOUNDS.includes(s[key])) {
+		if (s[key] != PING_NO_SOUND && !PING_SOUNDS.includes(s[key])) {
 			s[key] = defaults[key];
 		}
 	}
@@ -362,7 +363,11 @@ function play_ping_sound(kind, force) {
 	}
 	g_ping_state.last_sound = now;
 
-	let audio = new Audio("sound/" + get_ping_settings()["sound_" + kind] + ".wav");
+	let sound = get_ping_settings()["sound_" + kind];
+	if (sound == PING_NO_SOUND) {
+		return;
+	}
+	let audio = new Audio("sound/" + sound + ".wav");
 	audio.play().catch(error => {
 		// browsers block sound until the page has been clicked at least once
 		console.log("Couldn't play the ping sound:", error);
@@ -721,7 +726,7 @@ function init_pings() {
 
 	for (const kind of PING_KINDS) {
 		let sound_select = document.getElementById("ping_sound_" + kind);
-		for (const file of PING_SOUNDS) {
+		for (const file of [PING_NO_SOUND].concat(PING_SOUNDS)) {
 			let option = document.createElement("option");
 			option.value = file;
 			option.textContent = file;
