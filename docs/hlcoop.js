@@ -872,6 +872,8 @@ function parse_player_list(view) {
 	}
 	
 	ping_check_players();
+	g_join_counts_have_list = true;
+	schedule_join_counts();
 }
 
 function update_server_name() {
@@ -1046,6 +1048,8 @@ function add_message(steamid64, ipStr, name, msg, time, msgType) {
 				numPlayers += 1;
 			}
 			
+			chat_container.setAttribute("data-map-players", numPlayers); // for join_count_box()
+
 			if (numPlayers >= 1) {
 				playerList = '<span class="players">' + playerList + '</span>';
 				
@@ -1096,6 +1100,15 @@ function add_message(steamid64, ipStr, name, msg, time, msgType) {
 	chat_timestamp.appendChild(chat_time_24hr);
 	chat_timestamp.appendChild(chat_time_12hr);
 	chat_timestamp.appendChild(chat_time_12hr_compact);
+	
+	let join_delta = get_join_delta(msg, msgType);
+	if (join_delta) {
+		chat_container.setAttribute("data-join-delta", join_delta);
+		let count = document.createElement('span');
+		count.classList.add("join_count");
+		chat_left_side.appendChild(count);
+		schedule_join_counts();
+	}
 	
 	if (ipStr && ipStr.length && ipStr != "0.0.0.0") {
 		let chat_flag = document.createElement('img');
@@ -1193,6 +1206,84 @@ function add_message(steamid64, ipStr, name, msg, time, msgType) {
 		
 		// multi-line messages are stopping the auto scrolling? Maybe need to wait until the flex box stuff is calculated
 		setTimeout(scroll_chat_to_bottom, 100);
+	}
+}
+
+// How a chat message changes the player count: 1 for a player joining, -1 for one leaving
+// (or being kicked), else 0. Not for players who failed to connect, or web clients.
+function get_join_delta(msg, msgType) {
+	let from_game = msgType == WEBMSG_CHAT_TYPE_NORMAL || msgType == WEBMSG_CHAT_TYPE_BAD_GUY || msgType == WEBMSG_CHAT_TYPE_SERVER;
+	if (!from_game || !msg.startsWith("- ;name;")) {
+		return 0;
+	}
+	if (msg.startsWith("- ;name; has joined the game")) {
+		return 1;
+	}
+	if (msg.startsWith("- ;name; has left the game") || msg.startsWith("- ;name; left during level change")
+		|| msg.startsWith("- ;name; was kicked")) {
+		return -1;
+	}
+	return 0;
+}
+
+var g_join_counts_pending = false;
+var g_join_counts_have_list = false; // a player list has been received, so the count now is known
+
+function schedule_join_counts() {
+	if (!g_join_counts_pending) {
+		g_join_counts_pending = true;
+		setTimeout(update_join_counts, 0);
+	}
+}
+
+// Fills in the player count after each join and leave message. The server doesn't send it, so it's
+// worked out from the counts it does send: the players listed in each map change message, counted
+// forward, and the player list now, counted back over the joins and leaves since the last map change.
+function update_join_counts() {
+	g_join_counts_pending = false;
+	let messages = document.querySelectorAll("#chat_box_messages .chat_message[data-join-delta], #chat_box_messages .chat_message[data-map-players]");
+	
+	let show = (message, count) => {
+		let box = message.querySelector(".join_count");
+		box.textContent = count < 0 ? "?" : count;
+		box.title = count < 0 ? "Unknown player count" : count + " player" + (count == 1 ? "" : "s") + " in the server after this";
+	};
+	
+	// counts back from count over the join and leave messages before index end, down to start
+	let count_back = (start, end, count) => {
+		for (let i = end - 1; i >= start; i--) {
+			show(messages[i], count);
+			count -= parseInt(messages[i].getAttribute("data-join-delta"));
+		}
+	};
+	
+	let start = 0;
+	let anchor = undefined; // the player count at the last map change message
+	for (let i = 0; i <= messages.length; i++) {
+		let map_players = i < messages.length ? messages[i].getAttribute("data-map-players") : null;
+		if (i < messages.length && map_players == null) {
+			continue;
+		}
+		
+		// the join and leave messages from start to i are between two map changes, or the ends of chat
+		if (i == messages.length && g_join_counts_have_list) {
+			count_back(start, i, g_player_data.length);
+		} else if (anchor != undefined) {
+			let count = anchor;
+			for (let k = start; k < i; k++) {
+				count += parseInt(messages[k].getAttribute("data-join-delta"));
+				show(messages[k], count);
+			}
+		} else if (map_players != null) {
+			count_back(start, i, parseInt(map_players));
+		} else {
+			count_back(start, i, -1000); // nothing to count from yet
+		}
+		
+		if (map_players != null) {
+			anchor = parseInt(map_players);
+		}
+		start = i + 1;
 	}
 }
 
@@ -3060,6 +3151,7 @@ function apply_chat_settings() {
 	g_settings.show_perf = document.getElementById("show_perf").checked;
 	g_settings.show_flags = document.getElementById("show_country_flags").checked;
 	g_settings.show_avatars = document.getElementById("show_avatars").checked;
+	g_settings.show_join_counts = document.getElementById("show_join_counts").checked;
 	g_settings.keep_screen_awake = document.getElementById("keep_screen_awake").checked;
 	g_settings.show_web_joins = document.getElementById("show_web_joins_button").checked;
 	g_settings.compound_icons = document.getElementById("compound_icons").checked;
@@ -3079,6 +3171,7 @@ function apply_chat_settings() {
 	document.getElementById("content").classList.toggle("dim_server", g_settings.dim_enable && g_settings.dim_server);
 	document.getElementById("content").classList.toggle("noflags", !g_settings.show_flags);
 	document.getElementById("content").classList.toggle("noavatars", !g_settings.show_avatars);
+	document.getElementById("content").classList.toggle("join_counts", g_settings.show_join_counts);
 	document.getElementById("content").classList.toggle("timestamp_12hr", g_settings.timestamps == "12hr");
 	document.getElementById("content").classList.toggle("timestamp_12hrc", g_settings.timestamps == "12hrc");
 	document.getElementById("content").classList.toggle("timestamp_24hr", g_settings.timestamps == "24hr");
@@ -3230,6 +3323,7 @@ function load_settings() {
 		dim_recent: false,
 		show_web_joins: false,
 		show_avatars: true,
+		show_join_counts: false,
 		keep_screen_awake: false,
 		show_perf: false,
 		show_flags: false,
@@ -3256,6 +3350,7 @@ function load_settings() {
 	document.getElementById("show_perf").checked = g_settings.show_perf;
 	document.getElementById("show_country_flags").checked = g_settings.show_flags;
 	document.getElementById("show_avatars").checked = g_settings.show_avatars;
+	document.getElementById("show_join_counts").checked = g_settings.show_join_counts;
 	document.getElementById("keep_screen_awake").checked = g_settings.keep_screen_awake;
 	document.getElementById("show_web_joins_button").checked = g_settings.show_web_joins;
 	document.getElementById("hide_maps_cb").checked = g_settings.hide_maps;
@@ -3782,6 +3877,7 @@ async function setup() {
 	document.getElementById("alt_wrap_button").addEventListener("click", apply_chat_settings);
 	document.getElementById("show_country_flags").addEventListener("click", apply_chat_settings);
 	document.getElementById("show_avatars").addEventListener("click", apply_chat_settings);
+	document.getElementById("show_join_counts").addEventListener("click", apply_chat_settings);
 	document.getElementById("keep_screen_awake").addEventListener("click", apply_chat_settings);
 	document.getElementById("show_perf").addEventListener("click", apply_chat_settings);
 	document.getElementById("perf_ups_down").addEventListener("click", () => step_perf_ups(-1));
