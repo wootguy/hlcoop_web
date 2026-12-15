@@ -164,12 +164,137 @@ function init_profile_close_button(profile) {
 }
 
 async function load_shared_html() {
-	await fetch("player_profile.html?v=2")
+	await fetch("player_profile.html?v=4")
 	  .then(res => res.text())
 	  .then(html => {
 		document.getElementById("player_profile").innerHTML = html;
 		init_profile_close_button(document.getElementById("player_profile"));
 	});
+}
+
+// The game recolors a model's DM_Base and remap textures by replacing the hue of some of their palette
+// entries with the player's top and bottom colors. A preview can't be recolored that way, so modelguy
+// saves a mask with it (<model>_mask.png: red where the top color applies, green for the bottom), and
+// the same hue replacement is done on those pixels of the preview. Lighting scales a pixel's color
+// evenly, which keeps its hue and saturation, so this matches the game's look. The mask is shrunk like
+// the preview, so a pixel's red and green (times its alpha) say how much of it each color covers.
+var g_pmodel_colors_gen = 0;
+var g_pmodel_colors_url = null;
+
+// xash3d-fwgs Image_PaletteHueReplace, for one color (0-1 floats) and a 0-255 game color
+function hue_replace(r, g, b, color) {
+	let hue = color * (360 / 255);
+	let maxcol = Math.max(r, g, b);
+	let mincol = Math.min(r, g, b);
+	if (maxcol == 0)
+		return [r, g, b];
+
+	let val = maxcol;
+	let sat = (maxcol - mincol) / maxcol;
+	mincol = val * (1 - sat);
+
+	if (hue <= 120) {
+		b = mincol;
+		if (hue < 60) {
+			r = val;
+			g = mincol + hue * (val - mincol) / (120 - hue);
+		} else {
+			g = val;
+			r = mincol + (120 - hue) * (val - mincol) / hue;
+		}
+	} else if (hue <= 240) {
+		r = mincol;
+		if (hue < 180) {
+			g = val;
+			b = mincol + (hue - 120) * (val - mincol) / (240 - hue);
+		} else {
+			b = val;
+			g = mincol + (240 - hue) * (val - mincol) / (hue - 120);
+		}
+	} else {
+		g = mincol;
+		if (hue < 300) {
+			b = val;
+			r = mincol + (hue - 240) * (val - mincol) / (360 - hue);
+		} else {
+			r = val;
+			b = mincol + (360 - hue) * (val - mincol) / (hue - 240);
+		}
+	}
+	return [r, g, b];
+}
+
+function load_cors_image(url) {
+	return new Promise((resolve, reject) => {
+		let img = new Image();
+		img.crossOrigin = "anonymous";
+		img.onload = () => resolve(img);
+		img.onerror = reject;
+		img.src = url;
+	});
+}
+
+// the image's pixels, scaled to the given size if there is one
+function get_image_pixels(img, width, height) {
+	let canvas = document.createElement("canvas");
+	canvas.width = width || img.naturalWidth;
+	canvas.height = height || img.naturalHeight;
+	let ctx = canvas.getContext("2d");
+	ctx.imageSmoothingQuality = "high";
+	ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+	return ctx.getImageData(0, 0, canvas.width, canvas.height);
+}
+
+// shows the preview in the player's colors, if they're known and the model has a mask
+function setup_pmodel_colors(player_profile, model_path, state) {
+	let gen = ++g_pmodel_colors_gen;
+	let img = player_profile.getElementsByClassName("pmodel_img")[0];
+	let topColor = state.topcolor;
+	let bottomColor = state.bottomcolor;
+
+	if (!model_path || typeof topColor != "number" || typeof bottomColor != "number")
+		return;
+
+	Promise.all([load_cors_image(model_path + "_large.png"), load_cors_image(model_path + "_mask.png")]).then(([preview, mask]) => {
+		if (gen != g_pmodel_colors_gen)
+			return;
+
+		// the mask is saved at the size the model was rendered at, before the preview was shrunk
+		let original = get_image_pixels(preview);
+		let maskData = get_image_pixels(mask, original.width, original.height).data;
+		let dst = original.data;
+		let recolored = 0;
+		for (let i = 0; i < maskData.length; i += 4) {
+			// how much of the pixel each color covers
+			let alpha = maskData[i+3] / 255;
+			let wt = maskData[i] / 255 * alpha;
+			let wb = maskData[i+1] / 255 * alpha;
+			if (wt + wb < 0.02 || dst[i+3] == 0)
+				continue;
+			let r = dst[i] / 255, g = dst[i+1] / 255, b = dst[i+2] / 255;
+			let t = wt > 0 ? hue_replace(r, g, b, topColor) : [r, g, b];
+			let bo = wb > 0 ? hue_replace(r, g, b, bottomColor) : [r, g, b];
+			dst[i] = (r + wt * (t[0] - r) + wb * (bo[0] - r)) * 255;
+			dst[i+1] = (g + wt * (t[1] - g) + wb * (bo[1] - g)) * 255;
+			dst[i+2] = (b + wt * (t[2] - b) + wb * (bo[2] - b)) * 255;
+			recolored++;
+		}
+		if (!recolored)
+			return;
+
+		let canvas = document.createElement("canvas");
+		canvas.width = original.width;
+		canvas.height = original.height;
+		canvas.getContext("2d").putImageData(original, 0, 0);
+		canvas.toBlob(blob => {
+			if (gen != g_pmodel_colors_gen || !blob)
+				return;
+			if (g_pmodel_colors_url)
+				URL.revokeObjectURL(g_pmodel_colors_url);
+			g_pmodel_colors_url = URL.createObjectURL(blob);
+			img.src = g_pmodel_colors_url;
+		});
+	}).catch(() => {});
 }
 
 function get_repo_url(model_name) {
@@ -371,6 +496,7 @@ function open_player_profile(event, state) {
 	}
 	player_profile.getElementsByClassName("pmodel_img")[0].src = pmodel_img_src;
 	player_profile.getElementsByClassName("pmodel_name")[0].textContent = model_name;
+	setup_pmodel_colors(player_profile, state.model ? get_repo_url(state.model) + "models/player/" + state.model + "/" + state.model : null, state);
 	
 	let alias_list = player_profile.getElementsByClassName("alias_details")[0].querySelector('tbody');
 	alias_list.innerHTML = "";
