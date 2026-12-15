@@ -25,7 +25,9 @@
 	box-sizing: border-box;
 	width: 760px;
 	max-width: 90%;
-	max-height: 90%;
+	height: calc(100% - 100px); /* tall, for long briefings */
+	display: flex;
+	flex-direction: column;
 	overflow-y: auto;
 	background: #2e1f00;
 	border-radius: 10px;
@@ -64,10 +66,11 @@
 	font-weight: bold;
 	background: #553a00;
 }
-/* The overview always sets the height, even while hidden, so the popup doesn't resize (and move the
-   tabs) when switching. The briefing fills the same space and scrolls. */
+/* The panels fill the rest of the popup, or are as tall as the overview if it doesn't fit (then the
+   popup scrolls). The briefing fills the same space and scrolls. */
 #map_profile .tab_panels {
 	position: relative;
+	flex: 1 0 auto;
 	min-height: 300px;
 }
 #map_profile .tab_panel {

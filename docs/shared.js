@@ -471,6 +471,7 @@ function get_map_porters_text(info) {
 const g_porter_ids = {
 	"mmm": "76561197973813289",
 	"w00tguy": "76561197970806204",
+	"w00tguy123": "76561197970806204", // w00tguy's SCMapDB name
 	"wayne": "76561198258095400",
 	"inbachi": "76561198144402303",
 	"white knight": "76561197962405042",
@@ -550,7 +551,7 @@ async function open_porter_profile(steamid) {
 	}
 }
 
-// Fills the element with the porters' names, the ones with known profiles clickable.
+// Fills the element with the porters' (or authors') names, the ones with known profiles clickable.
 function show_porters(elem, porters) {
 	elem.textContent = "";
 	// names are separated by commas, and may be followed by a note in brackets, like "Name (Sven port)"
@@ -575,8 +576,30 @@ function show_porters(elem, porters) {
 
 // Downloads the stats of every map, with the values the map stats page and map profiles show.
 // Stats are per series, by the name of its first map. Returns undefined if the download fails.
-async function load_map_stats() {
-	let data = await downloadJson(g_server_config.fastdl_url + "files/map_stats.json?t=" + Date.now());
+// The download is reused for MAP_STATS_CACHE_TIME, so opening map profiles doesn't download it each time.
+const MAP_STATS_CACHE_TIME = 10*60*1000;
+var g_map_stats_cache = { url: "", time: 0, promise: undefined };
+function load_map_stats() {
+	let url = g_server_config.fastdl_url + "files/map_stats.json";
+	let cache = g_map_stats_cache;
+	if (cache.promise && cache.url == url && Date.now() - cache.time < MAP_STATS_CACHE_TIME) {
+		return cache.promise;
+	}
+	
+	let promise = download_map_stats(url).then(data => {
+		if (!data && cache.promise == promise) {
+			cache.promise = undefined; // failed, try again next time
+		}
+		return data;
+	});
+	cache.url = url;
+	cache.time = Date.now();
+	cache.promise = promise;
+	return promise;
+}
+
+async function download_map_stats(url) {
+	let data = await downloadJson(url + "?t=" + Date.now());
 	if (!data) {
 		return undefined;
 	}
@@ -781,7 +804,7 @@ async function open_map_profile(mapname, series, stats) {
 		}
 		
 		get("category").textContent = (info && info.category) || "Not available";
-		get("authors").textContent = (info && info.authors) || "Not available";
+		show_porters(get("authors"), (info && info.authors) || "Not available");
 		show_porters(get("porters"), get_map_porters_text(info) || "Not available");
 		
 		get("map_link").textContent = "";
