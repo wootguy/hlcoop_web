@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html>
+	<head>
+		<link rel="shortcut icon" type="image/x-icon" href="icon/favicon.ico">
+		<script type="text/javascript" src="shared.js?v=31"></script>
+		<script type="text/javascript" src="general_stats.js?v=27"></script>
+		<link rel="stylesheet" href="common.css?v=10">
+		<link rel="stylesheet" href="stats.css">
+		<style>
+			.general_container {
+				max-width: 900px;
+				margin: 0 auto;
+			}
+			/* the buttons, in a toolbar fixed to the bottom of the window */
+			.scope_bar {
+				position: fixed;
+				left: 0;
+				right: 0;
+				bottom: 0;
+				z-index: 5;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				flex-wrap: wrap;
+				gap: 8px;
+				padding: 8px 10px;
+				background: #202020;
+				border-top: 1px solid #444;
+				box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.5);
+			}
+			.button_group {
+				display: inline-flex;
+				flex-wrap: wrap;
+				gap: 4px;
+				margin-right: 12px;
+			}
+			.scope_button, .measure_button {
+				background: #222;
+				color: #ddd;
+				border: 1px solid #555;
+				border-radius: 4px;
+				padding: 4px 10px;
+				font-family: inherit;
+				font-size: 14px;
+				cursor: pointer;
+			}
+			.scope_button:hover, .measure_button:hover {
+				border-color: #888;
+			}
+			.scope_button.selected, .measure_button.selected {
+				background: #553a00;
+				border-color: #FFAA00;
+				color: #fff;
+			}
+			#player_total {
+				color: #999;
+				margin-left: 8px;
+				min-width: 9em; /* so the buttons don't move when the number changes */
+			}
+			#pie_charts {
+				margin-top: 15px;
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+				gap: 15px;
+			}
+			.pie_card {
+				background: #202020;
+				border: 1px solid #333;
+				border-radius: 6px;
+				padding: 12px 15px;
+			}
+			.pie_card.wide {
+				grid-column: 1 / -1;
+			}
+			.pie_flag {
+				width: 16px;
+				height: 12px;
+				object-fit: cover;
+				vertical-align: -1px;
+				margin-right: 6px;
+			}
+			.show_all_button {
+				margin-top: 12px;
+				background: none;
+				border: none;
+				padding: 0;
+				color: #99CCFF;
+				font-family: inherit;
+				font-size: 14px;
+				cursor: pointer;
+			}
+			.show_all_button:hover {
+				color: #cce6ff;
+			}
+			.pie_all {
+				font-size: 14px;
+				border-collapse: collapse;
+				column-width: 310px;
+				display: block;
+				columns: 310px;
+			}
+			.pie_all tbody {
+				display: block;
+			}
+			.pie_all tr {
+				display: flex;
+				break-inside: avoid;
+				gap: 6px;
+				padding: 2px 0;
+			}
+			.pie_all td:first-child {
+				width: 32px;
+				text-align: right;
+				color: #777;
+			}
+			.pie_all td:nth-child(2) {
+				flex: 1;
+				white-space: nowrap;
+				overflow: hidden;
+				text-overflow: ellipsis;
+			}
+			.pie_all td:nth-child(3) {
+				width: 50px;
+			}
+			.pie_all td:nth-child(4) {
+				width: 44px;
+				margin-right: 14px;
+			}
+			.pie_credit {
+				grid-column: 1 / -1;
+				margin-top: -5px;
+				font-size: 12px;
+				color: #888;
+			}
+			.pie_credit a {
+				color: #99CCFF;
+			}
+			.pie_title.has_tip {
+				cursor: help;
+			}
+			.pie_title {
+				font-size: 18px;
+				color: #FFAA00;
+				margin-bottom: 10px;
+			}
+			.pie_body {
+				display: flex;
+				align-items: center;
+				gap: 16px;
+			}
+			.pie {
+				width: 150px;
+				height: 150px;
+				flex: none;
+			}
+			.pie_slice {
+				stroke: #202020;
+				stroke-width: 2px;
+				stroke-linejoin: round;
+				transition: opacity 0.1s;
+			}
+			.pie_slice.dim {
+				opacity: 0.35;
+			}
+			.pie_legends {
+				display: flex;
+				align-items: center;
+				gap: 16px;
+			}
+			.pie_legend {
+				border-collapse: collapse;
+				font-size: 14px;
+			}
+			.pie_legend td {
+				padding: 3px 5px;
+				white-space: nowrap;
+			}
+			.pie_legend tr {
+				cursor: default;
+			}
+			.pie_legend tr.active td {
+				background: #2c2c2c;
+			}
+			.pie_swatch {
+				display: inline-block;
+				width: 12px;
+				height: 12px;
+				border-radius: 3px;
+				vertical-align: -1px;
+			}
+			.pie_count, .pie_pct {
+				text-align: right;
+				font-variant-numeric: tabular-nums;
+			}
+			.pie_count {
+				color: #999;
+			}
+			#pie_tooltip {
+				position: fixed;
+				z-index: 10;
+				background: #111;
+				border: 1px solid #555;
+				border-radius: 4px;
+				padding: 5px 8px;
+				font-size: 13px;
+				white-space: pre-line;
+				max-width: 420px;
+				pointer-events: none;
+			}
+			@media (max-width: 500px) {
+				#pie_charts {
+					grid-template-columns: 1fr;
+				}
+				.pie_body {
+					flex-direction: column;
+				}
+			}
+		</style>
+		<title id="tab_title">Half-Life Co-op</title>
+	</head>
+
+	<body>
+		<div id="content">
+			<h1 id="server_name">Half-Life Co-op | Custom maps</h1>
+			<div id="server_link_container">
+				<a class="server_link" href="/hlcoop_web/">Dashboard</a>
+				<a class="server_link" target="_blank" href="steam://connect/207.148.12.159:27016">connect 207.148.12.159:27016</a>
+				<span class="server_link dropdown">
+					<span class="dropdown-title">Statistics</span>
+					<div id="stats_dropdown" class="hidden">
+						<hr>
+						<a class="server_link" href="general_stats.html">General</a>
+						<a class="server_link" href="map_stats.html">Maps</a>
+						<a class="server_link" href="stats.html">Players</a>
+						<a class="server_link" href="ban_stats.html">Punishments</a>
+						<a class="server_link" href="cs_stats.html">Sounds</a>
+					</div>
+				</span>
+			</div>
+			<hr>
+
+			<div class="general_container">
+				<div class="scope_bar">
+					<span class="button_group">
+						<button class="measure_button" data-measure="players" title="How many players used each. A player who used more than one client counts for each of them.">Players</button>
+						<button class="measure_button" data-measure="hours" title="The hours played with each client, so players who spent more time on the server count for more">Hours played</button>
+					</span>
+					<span class="button_group" id="scope_buttons"></span>
+					<span id="player_total"></span>
+				</div>
+				<div id="pie_charts">Loading...</div>
+			</div>
+		</div>
+
+		<div class="footer">
+			Last updated: <span id="update_time">???</span>
+		</div>
+
+		<div id="pie_tooltip" class="hidden"></div>
+	</body>
+</html>
