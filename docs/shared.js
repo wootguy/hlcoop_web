@@ -659,18 +659,13 @@ function show_map_install_date(div, dat) {
 
 async function load_map_profile_html() {
 	let map_profile = document.getElementById("map_profile");
-	let res = await fetch("map_profile.html?v=10");
+	let res = await fetch("map_profile.html?v=11");
 	map_profile.innerHTML = await res.text();
 	init_profile_close_button(map_profile);
 	
 	map_profile.addEventListener('click', function() {
 		map_profile.style.display = "none";
 		g_opened_map_profile = "";
-	});
-	map_profile.querySelectorAll(".tab").forEach(function(tab) {
-		tab.addEventListener('click', function() {
-			select_map_profile_tab(tab.getAttribute("tab"));
-		});
 	});
 	map_profile.getElementsByClassName("content")[0].addEventListener('click', function(event) {
 		event.stopPropagation();
@@ -700,16 +695,6 @@ async function load_map_briefing(mapname) {
 	// without the blank lines at the start and end
 	let text = files.find(text => text.trim().length) || "";
 	return text.replace(/^(\s*\n)+/, "").trimEnd();
-}
-
-function select_map_profile_tab(name) {
-	let map_profile = document.getElementById("map_profile");
-	map_profile.querySelectorAll(".tab").forEach(function(tab) {
-		tab.classList.toggle("selected", tab.getAttribute("tab") == name);
-	});
-	map_profile.querySelectorAll(".tab_panel").forEach(function(panel) {
-		panel.classList.toggle("selected", panel.classList.contains(name));
-	});
 }
 
 var g_opened_map_profile = "";
@@ -742,16 +727,8 @@ async function open_map_profile(mapname, series, stats) {
 	}
 	
 	let show_series = function(maps) {
-		let list = get("series_list");
-		list.innerHTML = "";
-		for (let i = 0; i < maps.length; i++) {
-			let item = document.createElement("li");
-			item.textContent = maps[i];
-			item.classList.toggle("selected", maps[i] == mapname);
-			list.appendChild(item);
-		}
-		get("series_count").textContent = maps.length;
-		get("series_container").classList.toggle("hidden", maps.length < 2);
+		get("series_length").textContent = maps.length + (maps.length == 1 ? " map" : " maps");
+		get("series_length").title = maps.join("\n"); // the maps, in the order they're played
 	};
 	
 	let stat_names = ["rating", "winrate", "duration", "installed"];
@@ -772,24 +749,28 @@ async function open_map_profile(mapname, series, stats) {
 	get("category").textContent = "Loading...";
 	get("authors").textContent = "Loading...";
 	get("porters").textContent = "Loading...";
-	show_series(series || []);
+	if (series && series.length) {
+		show_series(series);
+	} else {
+		get("series_length").textContent = "Loading...";
+		get("series_length").title = "";
+	}
 	show_stat_text("Loading...");
-	get("briefing").textContent = "";
-	get("briefing_tab").classList.add("hidden"); // until a briefing is found
-	select_map_profile_tab("info_container");
+	get("briefing").textContent = "Loading...";
+	get("briefing").classList.add("empty");
 	map_profile.style.display = "block";
 	get("content").scrollTop = 0;
-	get("series_list").scrollTop = 0;
+	get("briefing").scrollTop = 0;
 	
 	load_map_briefing(mapname).then(async function(text) {
 		if (!text && first_map != mapname) {
 			text = await load_map_briefing(first_map); // often only the first map in a series has one
 		}
-		if (!text || g_opened_map_profile != mapname) {
+		if (g_opened_map_profile != mapname) {
 			return;
 		}
-		get("briefing").textContent = text;
-		get("briefing_tab").classList.remove("hidden");
+		get("briefing").textContent = text || "This map has no briefing.";
+		get("briefing").classList.toggle("empty", !text);
 		get("briefing").scrollTop = 0;
 	});
 	
@@ -799,8 +780,13 @@ async function open_map_profile(mapname, series, stats) {
 		}
 		
 		let info = map_info[first_map];
-		if (!series && info) {
-			show_series(info.maps);
+		if (!(series && series.length)) {
+			if (info && info.maps && info.maps.length) {
+				show_series(info.maps);
+			} else {
+				get("series_length").textContent = "Not available";
+				get("series_length").title = "";
+			}
 		}
 		
 		get("category").textContent = (info && info.category) || "Not available";

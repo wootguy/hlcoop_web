@@ -1,34 +1,26 @@
 <div class="content">
 	<button class="profile_close" title="Close">&times;</button>
 	<div class="name"></div>
-	<div class="tabs">
-		<button class="tab selected" tab="info_container">Overview</button>
-		<button class="tab briefing_tab hidden" tab="briefing">Briefing</button>
-	</div>
-	<div class="tab_panels">
-		<div class="info_container tab_panel selected">
-			<div class="thumb_container">
-				<img class="map_thumb" src="icon/blank.png">
-			</div>
-			<div class="map_details">
-				<table class="details_table">
-					<tbody>
-						<tr><td title="This map's page on the Sven Co-op Map Database">SCMapDB</td><td class="map_link"></td></tr>
-						<tr><td title="Type of gameplay">Category</td><td class="category"></td></tr>
-						<tr><td title="Who originally made this map">Author(s)</td><td class="authors"></td></tr>
-						<tr><td title="Who ported this map to Half-Life Co-op">Porter(s)</td><td class="porters"></td></tr>
-						<tr><td title="When this map was first uploaded to the server">Installed</td><td class="installed"></td></tr>
-						<tr><td title="Overall rating for this map, calculated from individual player ratings">Rating</td><td class="rating_cell"><span class="rating"></span><span class="rate-count"></span></td></tr>
-								<tr><td title="How often 2+ players complete this map without using RTV">Win rate</td><td class="winrate_cell"><span class="winrate"></span><span class="play-count"></span></td></tr>
-								<tr><td title="Median time taken to complete the map">Duration</td><td class="duration"></td></tr>
-					</tbody>
-				</table>
-				<div class="series_container hidden">
-					<div class="series_header">Maps in this series (<span class="series_count"></span>):</div>
-					<ol class="series_list"></ol>
-				</div>
-			</div>
+	<div class="info_container">
+		<div class="thumb_container">
+			<img class="map_thumb" src="icon/blank.png">
 		</div>
-		<div class="briefing tab_panel"></div>
+		<div class="map_details">
+			<table class="details_table">
+				<tbody>
+					<tr><td title="This map's page on the Sven Co-op Map Database">SCMapDB</td><td class="map_link"></td></tr>
+					<tr><td title="Type of gameplay">Category</td><td class="category"></td></tr>
+					<tr><td title="How many maps are played in a row in this map's series">Series length</td><td class="series_length"></td></tr>
+					<tr><td title="Who originally made this map">Author(s)</td><td class="authors"></td></tr>
+					<tr><td title="Who ported this map to Half-Life Co-op">Porter(s)</td><td class="porters"></td></tr>
+					<tr><td title="When this map was first uploaded to the server">Installed</td><td class="installed"></td></tr>
+					<tr><td title="Overall rating for this map, calculated from individual player ratings">Rating</td><td class="rating_cell"><span class="rating"></span><span class="rate-count"></span></td></tr>
+					<tr><td title="How often 2+ players complete this map without using RTV">Win rate</td><td class="winrate_cell"><span class="winrate"></span><span class="play-count"></span></td></tr>
+					<tr><td title="Median time taken to complete the map">Duration</td><td class="duration"></td></tr>
+				</tbody>
+			</table>
+		</div>
 	</div>
+	<div class="briefing_header">Briefing</div>
+	<div class="briefing"></div>
 </div>
