@@ -1317,6 +1317,194 @@ h2 {
 	border-radius: 5px;
 	background: #000;
 }
+/* looks like the player and map profiles */
+#pings_dialog {
+	position: relative;
+	width: 480px;
+	max-width: calc(100vw - 40px);
+	max-height: calc(100vh - 40px);
+	overflow-y: auto;
+	box-sizing: border-box;
+	padding: 10px 20px 20px 20px;
+	background: #2e1f00;
+	border-radius: 10px;
+	filter: drop-shadow(0 0 5px #aaa);
+	color: #ddd;
+	cursor: initial;
+}
+#pings_dialog .name {
+	box-sizing: border-box;
+	padding: 0 30px; /* room for the close button */
+	margin-bottom: 10px;
+	text-align: center;
+	font-size: 32px;
+	filter: drop-shadow(2px 2px 1px #000);
+}
+#pings_dialog .ping_header {
+	margin: 15px 0 5px 0;
+	text-align: center;
+	font-size: 18px;
+	color: #ffaa00;
+}
+#pings_dialog .ping_section {
+	padding: 3px 0;
+	background: #111;
+	border: 1px solid #666;
+	font-size: 14px;
+}
+#pings_dialog .ping_hidden {
+	display: none;
+}
+#pings_dialog .ping_last_section {
+	margin-top: 15px;
+}
+#pings_dialog .ping_row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 3px 8px;
+}
+#pings_dialog .ping_row label {
+	cursor: pointer;
+}
+#pings_dialog .ping_text_row {
+	flex-direction: column;
+	align-items: stretch;
+	gap: 4px;
+}
+#pings_dialog input[type=checkbox] {
+	cursor: pointer;
+	flex: none;
+}
+#pings_dialog input[type=text], #pings_dialog input[type=number], #pings_dialog select, #pings_dialog button:not(.profile_close) {
+	box-sizing: border-box;
+	padding: 2px 5px;
+	font: inherit;
+	color: #ddd;
+	background: #222;
+	border: 1px solid #666;
+	border-radius: 3px;
+}
+#pings_dialog input[type=text] {
+	width: 100%;
+}
+#pings_dialog button:not(.profile_close) {
+	cursor: pointer;
+}
+#pings_dialog button:not(.profile_close):hover, #pings_dialog select:hover {
+	background: #333;
+}
+#ping_players_limit {
+	width: 55px;
+}
+/* an exclamation point in an orange circle, drawn so the dot and the line are thick but apart */
+.ping_icon {
+	display: inline-block;
+	width: 14px;
+	height: 14px;
+	margin-right: 5px;
+	cursor: pointer;
+	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Ccircle cx='7' cy='7' r='7' fill='%23fa0'/%3E%3Crect x='5.5' y='2.3' width='3' height='6' rx='1.2' fill='%23000'/%3E%3Ccircle cx='7' cy='10.7' r='1.5' fill='%23000'/%3E%3C/svg%3E") no-repeat center / contain;
+	vertical-align: -2px;
+}
+#ping_unread_button {
+	position: absolute;
+	top: 6px;
+	right: 22px; /* clear of the scrollbar */
+	z-index: 5;
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	padding: 3px 7px 3px 5px;
+	border: 1px solid #a00;
+	border-radius: 12px;
+	background: #400;
+	color: #fff;
+	font-weight: bold;
+	cursor: pointer;
+	box-shadow: 0 0 6px #000;
+}
+#ping_unread_button.hidden, #ping_unread_list.hidden {
+	display: none;
+}
+#ping_unread_button:hover {
+	background: #600;
+}
+#ping_unread_button .ping_icon {
+	margin-right: 0;
+	vertical-align: 0;
+}
+#ping_unread_list {
+	position: absolute;
+	top: 34px;
+	right: 22px;
+	z-index: 6;
+	width: 360px;
+	max-width: calc(100% - 44px);
+	max-height: calc(100% - 50px);
+	overflow-y: auto;
+	background: #111;
+	border: 1px solid #666;
+	border-radius: 6px;
+	box-shadow: 0 0 10px #000;
+}
+.ping_unread_header {
+	padding: 5px 8px;
+	color: #fa0;
+	font-weight: bold;
+	border-bottom: 1px solid #444;
+}
+.ping_unread_item {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	padding: 5px 8px;
+	border-bottom: 1px solid #333;
+	color: #fa0;
+}
+.ping_unread_item:last-child {
+	border-bottom: none;
+}
+.ping_unread_item.in_chat {
+	cursor: pointer;
+}
+.ping_unread_item.in_chat:hover {
+	background: #222;
+}
+.ping_unread_time {
+	flex-shrink: 0;
+	color: #888;
+}
+.ping_unread_text {
+	flex: 1;
+	overflow-wrap: anywhere;
+}
+.ping_unread_text .map-name {
+	color: #fa0;
+	background: #000;
+	padding: 0 5px;
+	cursor: pointer;
+}
+.ping_unread_text .map-name:hover {
+	color: #fd7;
+}
+.ping_dismiss {
+	flex-shrink: 0;
+	align-self: center;
+	background: #222;
+	color: #ddd;
+	border: 1px solid #666;
+	border-radius: 3px;
+	cursor: pointer;
+}
+.ping_dismiss:hover {
+	background: #333;
+}
+.chat_message.ping_msg {
+	background: rgba(255, 0, 0, 0.25);
+	box-shadow: inset 3px 0 0 #f33;
+}
 .close:hover {
 	background: #111;
 	color: white;
@@ -1491,13 +1679,13 @@ h2 {
 	background: #000;
 	padding: 0 5px;
 }
-.map-change-container .map-name {
+.map-change-container .map-name, .ping_msg .map-name {
 	color: #fa0;
 	background: #000;
 	padding: 0 5px;
 	cursor: pointer;
 }
-.map-change-container .map-name:hover {
+.map-change-container .map-name:hover, .ping_msg .map-name:hover {
 	color: #fd7;
 }
 .map-change-container .players-container {

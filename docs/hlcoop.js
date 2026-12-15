@@ -870,6 +870,8 @@ function parse_player_list(view) {
 	if (old_pdata_len != g_player_data.length) {
 		update_map_metadata();
 	}
+	
+	ping_check_players();
 }
 
 function update_server_name() {
@@ -1018,6 +1020,11 @@ function add_message(steamid64, ipStr, name, msg, time, msgType) {
 			chat_container.classList.add("server_msg");
 		}
 		
+		if (/^;name; submitted a .* report/.test(msg)) {
+			// a player's .report, which only the admin is sent. Highlighted like a ping.
+			chat_container.classList.add("ping_msg", "important");
+		}
+		
 		if (msg.startsWith("!MAP")) {
 			let parts = msg.split("\\");
 			
@@ -1066,6 +1073,9 @@ function add_message(steamid64, ipStr, name, msg, time, msgType) {
 	if (msgType == WEBMSG_CHAT_TYPE_GREY) {
 		chat_msg.classList.add("grey");
 		chat_msg.title = "This message was sent by your web browser, and only to you";
+	}
+	if (msgType == WEBMSG_CHAT_TYPE_PING) {
+		chat_msg.title = "This message was sent by your web browser, and only to you, for a ping. Change pings with the settings button under chat.";
 	}
 	
 	if (msgType == WEBMSG_CHAT_TYPE_NORMAL || msgType == WEBMSG_CHAT_TYPE_BAD_GUY || msgType == WEBMSG_CHAT_TYPE_WEB_USER) {
@@ -1164,6 +1174,10 @@ function add_message(steamid64, ipStr, name, msg, time, msgType) {
 	let avatar = chat_container.getElementsByClassName("avatar")[0];
 	if (avatar)
 		avatar.addEventListener('click', click_steam_avatar);
+	
+	ping_check_chat(chat_container, steamid64, msg, msgType);
+	ping_check_crash(chat_container, msg, msgType, time);
+	ping_check_report(chat_container, msg, msgType, time);
 	
 	let flag = chat_container.getElementsByClassName("cnflag")[0];
 	if (flag)
@@ -2295,6 +2309,7 @@ function parse_map_info(view) {
 	}
 	
 	update_current_next_maps();
+	ping_check_map_change();
 }
 
 // the click handler of every map box, and of map names in chat
@@ -3390,6 +3405,7 @@ function change_server() {
 	
 	g_first_connection = true;
 	g_lost_connection = false;
+	pings_reset();
 	refresh_player_table();
 	
 	clear_chat_messages();
@@ -3532,6 +3548,7 @@ function update_vc_volume() {
 
 async function setup() {
 	load_settings();
+	init_pings();
 	
 	await load_shared_html();
 	await load_map_profile_html();
@@ -3973,6 +3990,7 @@ function websocket_closed(event) {
 	console.log("WebSocket connection closed. Code: " + event.code);
 	
 	add_message(0, "", "", "WebSocket connection closed. Code: " + event.code, Date.now(), WEBMSG_CHAT_TYPE_ERROR);
+	ping_connection_lost();
 	
 	if (event.code == WEBERR_FULL) {
 		action_denied_popup(WEBERR_FULL);
@@ -4029,6 +4047,7 @@ function createWebSocket() {
 
 		let msgType = view.getUint8(0);
 		lastMessageTime = Date.now();
+		ping_connection_ok();
 		
 		if (g_lost_connection) {
 			g_lost_connection = false;
@@ -4058,6 +4077,7 @@ function createWebSocket() {
 			
 			// should have all chat messages at this point
 			apply_translations(true);
+			ping_chat_live();
 			g_socket.send("want_perf;" + (g_settings.show_perf ? "1" : "0"));
 			
 			if (g_audio_ctx_48khz)
@@ -4154,6 +4174,7 @@ function createWebSocket() {
 	});
 	
 	g_socket.addEventListener("open", () => {
+		ping_connection_opened();
 		if (g_first_connection)
 			clear_chat_messages();
 		g_first_connection = false;
@@ -4165,6 +4186,7 @@ function createWebSocket() {
 			if (!g_lost_connection) {
 				g_lost_connection = true;
 				add_message(0, "", "", "Server not responding...", Date.now(), WEBMSG_CHAT_TYPE_ERROR);
+				ping_connection_lost();
 			}
 		}
 	}, 1000);

@@ -3,11 +3,12 @@
 	<head>
 		<link rel="shortcut icon" type="image/x-icon" href="icon/favicon.ico">
 		<script type="text/javascript" src="shared.js?v=30"></script>
-		<script type="text/javascript" src="hlcoop.js?v=12"></script>
+		<script type="text/javascript" src="pings.js?v=22"></script>
+		<script type="text/javascript" src="hlcoop.js?v=17"></script>
 		<script type="text/javascript" src="live_view.js?v=17"></script>
 		<script async type="text/javascript" src="app.js"></script>
 		<script>var Module = { print: console.log, printErr: console.error };</script>
-		<link rel="stylesheet" href="dashboard.css?v=15">
+		<link rel="stylesheet" href="dashboard.css?v=27">
 		<link rel="stylesheet" href="common.css?v=10">
 		<link rel="stylesheet" href="player_profile.css?v=9">
 		<link rel="stylesheet" href="map_profile.css?v=8">
@@ -84,11 +85,20 @@
 							<div id="chat_box_messages">
 							
 							</div>
+							<div id="ping_unread_button" class="hidden"><span class="ping_icon"></span><span id="ping_unread_count"></span></div>
+							<div id="ping_unread_list" class="hidden">
+								<div class="ping_unread_header">Unread pings</div>
+								<div id="ping_unread_items"></div>
+							</div>
 						</div>
 						<div id="send_message_container">
 							<div id="chat_settings_button">
 								<img src="icon/cog.png"/>
 								<div id="chat_settings_menu" class="hidden">
+									<div class="chat_settings_option" id="open_pings">
+										<label title="Play a sound and mark the tab when something you want to know about happens">Ping settings</label>
+									</div>
+									<hr>
 									<div class="chat_settings_option authed_only hidden">
 										<label title="Wrap chats underneath player names to make better use of space at the cost of readability.">Alternate text wrapping <input id="alt_wrap_button" type="checkbox"></label>
 									</div>
@@ -318,6 +328,81 @@ The bars underneath the graph represent the total time spent in each type of fun
 
 		<div id="player_profile"></div>
 		<div id="map_profile"></div>
+		
+		<div id="pings_popup" class="popup">
+			<div id="pings_dialog">
+				<button class="profile_close" id="pings_close" title="Close">&times;</button>
+				<div class="name">Ping settings</div>
+				<div class="ping_header">Server</div>
+				<div class="ping_section">
+					<div class="ping_row">
+						<label for="ping_sound_server" title="The sound server pings play">Sound</label>
+						<span><select id="ping_sound_server"></select> <button id="ping_test_server">Test</button></span>
+					</div>
+					<div class="ping_row">
+						<label for="ping_empty" title="When the last player leaves">The server becomes empty</label>
+						<input type="checkbox" id="ping_empty">
+					</div>
+					<div class="ping_row">
+						<label for="ping_crash" title="When the server says in chat that it crashed or updated">The server crashes or restarts to update</label>
+						<input type="checkbox" id="ping_crash">
+					</div>
+					<div class="ping_row">
+						<label for="ping_players" title="At most once every 5 minutes">More than <input type="number" id="ping_players_limit" min="0" max="64"> players are in the server</label>
+						<input type="checkbox" id="ping_players">
+					</div>
+				</div>
+				<div class="ping_header">Maps</div>
+				<div class="ping_section">
+					<div class="ping_row">
+						<label for="ping_sound_map" title="The sound map pings play">Sound</label>
+						<span><select id="ping_sound_map"></select> <button id="ping_test_map">Test</button></span>
+					</div>
+					<div class="ping_row">
+						<label for="ping_unplayed_load" title="For a series, its first map. Needs you to be signed in.">A map I haven't played loads</label>
+						<input type="checkbox" id="ping_unplayed_load">
+					</div>
+					<div class="ping_row">
+						<label for="ping_fav_load" title="For a series, its first map. Needs you to be signed in.">A map I favorited loads</label>
+						<input type="checkbox" id="ping_fav_load">
+					</div>
+					<div class="ping_row ping_text_row">
+						<label for="ping_map_names" title="Map names, not case sensitive">These maps load</label>
+						<input type="text" id="ping_map_names" placeholder="map names, separated by commas">
+					</div>
+					<div class="ping_row">
+						<label for="ping_early" title="Pings for those maps when they're the next map: once half the current map's median time has passed, 2 minutes into the last map of a series, or right away for a map partway through a series. If that doesn't happen before the map loads (it was finished faster than normal), the ping comes when it loads.">Ping before the map loads</label>
+						<input type="checkbox" id="ping_early">
+					</div>
+				</div>
+				<div class="ping_header">Chat</div>
+				<div class="ping_section">
+					<div class="ping_row">
+						<label for="ping_sound_chat" title="The sound chat pings play">Sound</label>
+						<span><select id="ping_sound_chat"></select> <button id="ping_test_chat">Test</button></span>
+					</div>
+					<div class="ping_row ping_text_row">
+						<label for="ping_words" title="Whole words or phrases, not case sensitive. Only other players' messages ping.">Messages containing these words</label>
+						<input type="text" id="ping_words" placeholder="words, separated, by commas">
+					</div>
+				</div>
+				<div id="ping_reports">
+					<div class="ping_header">Reports</div>
+					<div class="ping_section">
+						<div class="ping_row">
+							<label for="ping_sound_report" title="The sound for players' .report reports, which always ping">Sound</label>
+							<span><select id="ping_sound_report"></select> <button id="ping_test_report">Test</button></span>
+						</div>
+					</div>
+				</div>
+				<div class="ping_section ping_last_section">
+					<div class="ping_row">
+						<label for="ping_in_game" title="Pings are off while you're playing on the server, unless this is checked">Ping me while I'm in the server</label>
+						<input type="checkbox" id="ping_in_game">
+					</div>
+				</div>
+			</div>
+		</div>
 		
 		<div id="popup" class="popup">
 			<div class="popup-content">
