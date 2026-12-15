@@ -3,12 +3,12 @@
 	<head>
 		<link rel="shortcut icon" type="image/x-icon" href="icon/favicon.ico">
 		<script type="text/javascript" src="shared.js?v=31"></script>
-		<script type="text/javascript" src="pings.js?v=23"></script>
-		<script type="text/javascript" src="hlcoop.js?v=17"></script>
+		<script type="text/javascript" src="pings.js?v=25"></script>
+		<script type="text/javascript" src="hlcoop.js?v=20"></script>
 		<script type="text/javascript" src="live_view.js?v=17"></script>
 		<script async type="text/javascript" src="app.js"></script>
 		<script>var Module = { print: console.log, printErr: console.error };</script>
-		<link rel="stylesheet" href="dashboard.css?v=29">
+		<link rel="stylesheet" href="dashboard.css?v=32">
 		<link rel="stylesheet" href="common.css?v=10">
 		<link rel="stylesheet" href="player_profile.css?v=9">
 		<link rel="stylesheet" href="map_profile.css?v=11">
@@ -96,13 +96,13 @@
 							<div id="chat_settings_button">
 								<img src="icon/cog.png"/>
 								<div id="chat_settings_menu" class="hidden">
+									<div class="chat_settings_option authed_only hidden" id="open_chat_settings">
+										<label title="How chat messages are shown">Chat settings</label>
+									</div>
 									<div class="chat_settings_option" id="open_pings">
 										<label title="Play a sound and mark the tab when something you want to know about happens">Ping settings</label>
 									</div>
 									<hr>
-									<div class="chat_settings_option authed_only hidden">
-										<label title="Wrap chats underneath player names to make better use of space at the cost of readability.">Alternate text wrapping <input id="alt_wrap_button" type="checkbox"></label>
-									</div>
 									<div class="chat_settings_option">
 										<label title="Add badges to client icons to indicate an uncommon operating system, engine, or renderer.">Compound client icons<input id="compound_icons" type="checkbox"></label>
 									</div>
@@ -115,63 +115,15 @@
 									<div class="chat_settings_option authed_only hidden">
 										<label title="Display server performance graph. Use this to find out if you or the server is lagging.">Performance graph<input id="show_perf" type="checkbox"></label>
 									</div>
-									<div class="chat_settings_option authed_only hidden">
-										<label title="Display messages for web client logins and disconnects">Show web joins/disconnects<input id="show_web_joins_button" type="checkbox"></label>
-									</div>
 									<div class="chat_settings_option">
 										<label title="Display steam avatars by player names">Show steam avatars<input id="show_avatars" type="checkbox" checked></label>
-									</div>
-									<div class="chat_settings_option authed_only hidden">
-										<label title="Display how many players are in the server after each player joins or leaves">Show player counts on joins/leaves<input id="show_join_counts" type="checkbox"></label>
 									</div>
 									<div class="chat_settings_option hidden">
 										<label title="Display country flags by player names">Show country flags<input id="show_country_flags" type="checkbox"></label>
 									</div>
 									<div class="chat_settings_option authed_only hidden">
-										<label title="Change chat message timestamp format">Timestamps<input id="show_country_flags" type="checkbox"></label>
-										<select id="timestamp_selector">
-											<option value="24hr">24 Hour</option>
-											<option value="12hr">12 Hour (AM/PM)</option>
-											<option value="12hrc">12 Hour (a/p)</option>
-											<option value="none">None</option>
-										</select>
-									</div>
-									<div class="chat_settings_option authed_only hidden">
-										<label title="Translate chat messages to your configured language. Use the .lang command in-game to change your language.
-
-Auto = Replace original message automatically.
-Manual = Click to translate.">Translations</label>
-										<select id="translation_mode">
-											<option value="auto">Auto</option>
-											<option value="manual">Manual</option>
-											<option value="disable">Disable</option>
-										</select>
-									</div>
-									<div class="chat_settings_option authed_only hidden">
 										<label title="Master volume for voice chat audio">Voice volume <span id="vc_volume_value">?%</span></label>
 										<input type="range" id="vc_volume" min="0" max="100" value="47">
-									</div>
-									<hr class="authed_only hidden">
-									<div class="chat_settings_option authed_only hidden">
-										<label title="Enables message dimming, using the settings below to control which messages are dimmed">Enable message dimming<input id="dim_enable_button" type="checkbox"></label>
-									</div>
-									<div class="chat_settings_option indent authed_only hidden">
-										<label title="Dim chat sound commands">Dim chat sound commands<input id="dim_sound_button" type="checkbox"></label>
-									</div>
-									<div class="chat_settings_option indent authed_only hidden">
-										<label title="Dim messages for players joining/leaving the server">Dim join/leave messages<input id="dim_join_button" type="checkbox"></label>
-									</div>
-									<div class="chat_settings_option indent authed_only hidden">
-										<label title="Dim messages sent by the map">Dim map messages<input id="dim_map_button" type="checkbox"></label>
-									</div>
-									<div class="chat_settings_option indent authed_only hidden">
-										<label title="Dim messages sent by the server">Dim server messages<input id="dim_server_button" type="checkbox"></label>
-									</div>
-									<div class="chat_settings_option indent authed_only hidden">
-										<label title="Brighten dimmed messages by hovering over them with your mouse">Brighten on hover<input id="hover_dim_button" type="checkbox"></label>
-									</div>
-									<div class="chat_settings_option indent authed_only hidden">
-										<label title="Brighten the most recently sent messages">Brighten recent messages<input id="dim_recent_button" type="checkbox"></label>
 									</div>
 									<div class="developer_options">
 										<hr>
@@ -333,74 +285,196 @@ The bars underneath the graph represent the total time spent in each type of fun
 		<div id="player_profile"></div>
 		<div id="map_profile"></div>
 		
+		<div id="ban_popup" class="popup">
+			<div id="ban_dialog" class="settings_dialog">
+				<button class="profile_close" id="ban_close" title="Close">&times;</button>
+				<div class="name">Punish <span id="ban_name"></span></div>
+				<div class="settings_header">Ban</div>
+				<div class="settings_section">
+					<div class="settings_row">
+						<label for="ban_mode" title="What the ban does">Type</label>
+						<select id="ban_mode">
+							<option value="0">Ban (kicked, can't join)</option>
+							<option value="1">Killable (friendly fire on them)</option>
+							<option value="2">Spray ban</option>
+							<option value="3">Web ban</option>
+						</select>
+					</div>
+					<div class="settings_row">
+						<label for="ban_duration" title="How long until the ban ends. 0 kicks a player who's in the game (for a ban), or lifts the ban.">Duration</label>
+						<span>
+							<input type="number" id="ban_duration" min="0" value="1">
+							<select id="ban_unit">
+								<option value="1">minutes</option>
+								<option value="60">hours</option>
+								<option value="1440" selected>days</option>
+								<option value="43200">months</option>
+								<option value="525600">years</option>
+							</select>
+						</span>
+					</div>
+					<div class="settings_row settings_text_row">
+						<label for="ban_reason" title="Shown to everyone, and kept in the ban list. Not needed to lift a ban.">Reason</label>
+						<input type="text" id="ban_reason" maxlength="100" placeholder="why they're banned">
+					</div>
+					<div class="settings_row ban_buttons">
+						<span id="ban_error"></span>
+						<button id="ban_send" title="Sends .ban to the server">Ban</button>
+					</div>
+				</div>
+				<div class="settings_header">This map</div>
+				<div class="settings_section">
+					<div class="settings_row">
+						<label for="punish_send" title="Sends .punish to the server. Only for players in the game. Ends with the map.">Friendly fire on this player until the map ends</label>
+						<button id="punish_send">Toggle</button>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div id="chat_popup" class="popup">
+			<div id="chat_settings_dialog" class="settings_dialog">
+				<button class="profile_close" id="chat_settings_close" title="Close">&times;</button>
+				<div class="name">Chat settings</div>
+				<div class="settings_header">Messages</div>
+				<div class="settings_section">
+					<div class="settings_row">
+						<label for="alt_wrap_button" title="Wrap chats underneath player names to make better use of space at the cost of readability.">Alternate text wrapping</label>
+						<input type="checkbox" id="alt_wrap_button">
+					</div>
+					<div class="settings_row">
+						<label for="show_web_joins_button" title="Display messages for web client logins and disconnects">Show web joins/disconnects</label>
+						<input type="checkbox" id="show_web_joins_button">
+					</div>
+					<div class="settings_row">
+						<label for="show_join_counts" title="Display how many players are in the server after each player joins or leaves">Show player counts on joins/leaves</label>
+						<input type="checkbox" id="show_join_counts">
+					</div>
+					<div class="settings_row">
+						<label for="timestamp_selector" title="Change chat message timestamp format">Timestamps</label>
+						<select id="timestamp_selector">
+							<option value="24hr">24 Hour</option>
+							<option value="12hr">12 Hour (AM/PM)</option>
+							<option value="12hrc">12 Hour (a/p)</option>
+							<option value="none">None</option>
+						</select>
+					</div>
+					<div class="settings_row">
+						<label for="translation_mode" title="Translate chat messages to your configured language. Use the .lang command in-game to change your language.
+
+Auto = Replace original message automatically.
+Manual = Click to translate.">Translations</label>
+						<select id="translation_mode">
+							<option value="auto">Auto</option>
+							<option value="manual">Manual</option>
+							<option value="disable">Disable</option>
+						</select>
+					</div>
+				</div>
+				<div class="settings_header">Message dimming</div>
+				<div class="settings_section">
+					<div class="settings_row">
+						<label for="dim_enable_button" title="Enables message dimming, using the settings below to control which messages are dimmed">Enable message dimming</label>
+						<input type="checkbox" id="dim_enable_button">
+					</div>
+					<div class="settings_row indent">
+						<label for="dim_sound_button" title="Dim chat sound commands">Dim chat sound commands</label>
+						<input type="checkbox" id="dim_sound_button">
+					</div>
+					<div class="settings_row indent">
+						<label for="dim_join_button" title="Dim messages for players joining/leaving the server">Dim join/leave messages</label>
+						<input type="checkbox" id="dim_join_button">
+					</div>
+					<div class="settings_row indent">
+						<label for="dim_map_button" title="Dim messages sent by the map">Dim map messages</label>
+						<input type="checkbox" id="dim_map_button">
+					</div>
+					<div class="settings_row indent">
+						<label for="dim_server_button" title="Dim messages sent by the server">Dim server messages</label>
+						<input type="checkbox" id="dim_server_button">
+					</div>
+					<div class="settings_row indent">
+						<label for="hover_dim_button" title="Brighten dimmed messages by hovering over them with your mouse">Brighten on hover</label>
+						<input type="checkbox" id="hover_dim_button">
+					</div>
+					<div class="settings_row indent">
+						<label for="dim_recent_button" title="Brighten the most recently sent messages">Brighten recent messages</label>
+						<input type="checkbox" id="dim_recent_button">
+					</div>
+				</div>
+			</div>
+		</div>
 		<div id="pings_popup" class="popup">
-			<div id="pings_dialog">
+			<div id="pings_dialog" class="settings_dialog">
 				<button class="profile_close" id="pings_close" title="Close">&times;</button>
 				<div class="name">Ping settings</div>
-				<div class="ping_header">Server</div>
-				<div class="ping_section">
-					<div class="ping_row">
+				<div class="settings_header">Server</div>
+				<div class="settings_section">
+					<div class="settings_row">
 						<label for="ping_sound_server" title="The sound server pings play">Sound</label>
 						<span><select id="ping_sound_server"></select> <button id="ping_test_server">Test</button></span>
 					</div>
-					<div class="ping_row">
+					<div class="settings_row">
 						<label for="ping_empty" title="When the last player leaves">The server becomes empty</label>
 						<input type="checkbox" id="ping_empty">
 					</div>
-					<div class="ping_row">
+					<div class="settings_row">
 						<label for="ping_crash" title="When the server says in chat that it crashed or updated">The server crashes or restarts to update</label>
 						<input type="checkbox" id="ping_crash">
 					</div>
-					<div class="ping_row">
+					<div class="settings_row">
 						<label for="ping_players" title="At most once every 5 minutes">More than <input type="number" id="ping_players_limit" min="0" max="64"> players are in the server</label>
 						<input type="checkbox" id="ping_players">
 					</div>
 				</div>
-				<div class="ping_header">Maps</div>
-				<div class="ping_section">
-					<div class="ping_row">
+				<div class="settings_header">Maps</div>
+				<div class="settings_section">
+					<div class="settings_row">
 						<label for="ping_sound_map" title="The sound map pings play">Sound</label>
 						<span><select id="ping_sound_map"></select> <button id="ping_test_map">Test</button></span>
 					</div>
-					<div class="ping_row">
+					<div class="settings_row">
 						<label for="ping_unplayed_load" title="For a series, its first map. Needs you to be signed in.">A map I haven't played loads</label>
 						<input type="checkbox" id="ping_unplayed_load">
 					</div>
-					<div class="ping_row">
+					<div class="settings_row">
 						<label for="ping_fav_load" title="For a series, its first map. Needs you to be signed in.">A map I favorited loads</label>
 						<input type="checkbox" id="ping_fav_load">
 					</div>
-					<div class="ping_row ping_text_row">
+					<div class="settings_row settings_text_row">
 						<label for="ping_map_names" title="Map names, not case sensitive">These maps load</label>
 						<input type="text" id="ping_map_names" placeholder="map names, separated by commas">
 					</div>
-					<div class="ping_row">
+					<div class="settings_row">
 						<label for="ping_early" title="Pings for those maps when they're the next map: once half the current map's median time has passed, 2 minutes into the last map of a series, or right away for a map partway through a series. If that doesn't happen before the map loads (it was finished faster than normal), the ping comes when it loads.">Ping before the map loads</label>
 						<input type="checkbox" id="ping_early">
 					</div>
 				</div>
-				<div class="ping_header">Chat</div>
-				<div class="ping_section">
-					<div class="ping_row">
+				<div class="settings_header">Chat</div>
+				<div class="settings_section">
+					<div class="settings_row">
 						<label for="ping_sound_chat" title="The sound chat pings play">Sound</label>
 						<span><select id="ping_sound_chat"></select> <button id="ping_test_chat">Test</button></span>
 					</div>
-					<div class="ping_row ping_text_row">
+					<div class="settings_row settings_text_row">
 						<label for="ping_words" title="Whole words or phrases, not case sensitive. Only other players' messages ping.">Messages containing these words</label>
 						<input type="text" id="ping_words" placeholder="words, separated, by commas">
 					</div>
 				</div>
 				<div id="ping_reports">
-					<div class="ping_header">Reports</div>
-					<div class="ping_section">
-						<div class="ping_row">
+					<div class="settings_header">Reports</div>
+					<div class="settings_section">
+						<div class="settings_row">
 							<label for="ping_sound_report" title="The sound for players' .report reports, which always ping">Sound</label>
 							<span><select id="ping_sound_report"></select> <button id="ping_test_report">Test</button></span>
 						</div>
 					</div>
 				</div>
-				<div class="ping_section ping_last_section">
-					<div class="ping_row">
+				<div class="settings_section settings_last_section">
+					<div class="settings_row">
+						<label for="ping_volume" title="How loud the ping sounds are">Ping volume <span id="ping_volume_value">100%</span></label>
+						<input type="range" id="ping_volume" min="0" max="100" value="100">
+					</div>
+					<div class="settings_row">
 						<label for="ping_in_game" title="Pings are off while you're playing on the server, unless this is checked">Ping me while I'm in the server</label>
 						<input type="checkbox" id="ping_in_game">
 					</div>

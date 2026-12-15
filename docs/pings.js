@@ -65,6 +65,7 @@ function get_ping_settings() {
 		crash: false,
 		players: false,
 		players_limit: 16,
+		volume: 100, // percent
 	};
 	g_settings.pings = Object.assign({}, defaults, g_settings.pings || {});
 	for (const old of ["unplayed_next", "fav_next", "next_map_names"]) {
@@ -368,6 +369,7 @@ function play_ping_sound(kind, force) {
 		return;
 	}
 	let audio = new Audio("sound/" + sound + ".wav");
+	audio.volume = Math.min(Math.max(get_ping_settings().volume, 0), 100) / 100;
 	audio.play().catch(error => {
 		// browsers block sound until the page has been clicked at least once
 		console.log("Couldn't play the ping sound:", error);
@@ -693,8 +695,14 @@ function open_pings_dialog() {
 	get("ping_crash").checked = s.crash;
 	get("ping_players").checked = s.players;
 	get("ping_players_limit").value = s.players_limit;
-	get("ping_reports").classList.toggle("ping_hidden", g_steamid != PING_ADMIN_ID);
+	get("ping_volume").value = s.volume;
+	show_ping_volume();
+	get("ping_reports").classList.toggle("settings_hidden", g_steamid != PING_ADMIN_ID);
 	get("pings_popup").style.display = "flex";
+}
+
+function show_ping_volume() {
+	document.getElementById("ping_volume_value").textContent = document.getElementById("ping_volume").value + "%";
 }
 
 function close_pings_dialog() {
@@ -718,6 +726,8 @@ function save_ping_settings() {
 	s.players = get("ping_players").checked;
 	let limit = parseInt(get("ping_players_limit").value);
 	s.players_limit = isNaN(limit) || limit < 0 ? 0 : limit;
+	s.volume = parseInt(get("ping_volume").value);
+	show_ping_volume();
 	save_settings();
 }
 
@@ -741,6 +751,8 @@ function init_pings() {
 		el.addEventListener("change", save_ping_settings);
 		el.addEventListener("input", save_ping_settings);
 	});
+	// a chat ping at the new volume, once the slider is let go
+	document.getElementById("ping_volume").addEventListener("change", () => play_ping_sound("chat", true));
 	document.getElementById("pings_close").addEventListener("click", close_pings_dialog);
 	popup.addEventListener("click", (event) => {
 		if (event.target == popup) {

@@ -1070,9 +1070,6 @@ h2 {
 .chat_settings_option.disabled {
 	opacity: 0.3;
 }
-#timestamp_selector {
-	width: 120px;
-}
 
 #filter_maps_container {
 	padding: 0px 0;
@@ -1295,7 +1292,7 @@ h2 {
 	background-color: rgba(0, 0, 0, 0.5);
 	justify-content: center;
 	align-items: center;
-	z-index: 30; /* over the Statistics dropdown (common.css) */
+	z-index: 60; /* over the Statistics dropdown (common.css) and the panel arrows */
 }
 .popup-content {
 	padding: 20px;
@@ -1318,7 +1315,8 @@ h2 {
 	background: #000;
 }
 /* looks like the player and map profiles */
-#pings_dialog {
+/* the Chat settings and Ping settings dialogs */
+.settings_dialog {
 	position: relative;
 	width: 480px;
 	max-width: calc(100vw - 40px);
@@ -1332,7 +1330,7 @@ h2 {
 	color: #ddd;
 	cursor: initial;
 }
-#pings_dialog .name {
+.settings_dialog .name {
 	box-sizing: border-box;
 	padding: 0 30px 5px 30px; /* room for the close button */
 	margin-bottom: 10px;
@@ -1341,44 +1339,53 @@ h2 {
 	font-size: 32px;
 	filter: drop-shadow(2px 2px 1px #000);
 }
-#pings_dialog .ping_header {
+.settings_dialog .settings_header {
 	margin: 15px 0 5px 0;
 	text-align: center;
 	font-size: 18px;
 	color: #ffaa00;
 }
-#pings_dialog .ping_section {
+.settings_dialog .settings_section {
 	padding: 3px 0;
 	background: #111;
 	border: 1px solid #666;
 	font-size: 14px;
 }
-#pings_dialog .ping_hidden {
+.settings_dialog .settings_hidden {
 	display: none;
 }
-#pings_dialog .ping_last_section {
+.settings_dialog .settings_last_section {
 	margin-top: 15px;
 }
-#pings_dialog .ping_row {
+.settings_dialog .settings_row {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: 10px;
 	padding: 3px 8px;
 }
-#pings_dialog .ping_row label {
+.settings_dialog .settings_row label {
 	cursor: pointer;
 }
-#pings_dialog .ping_text_row {
+.settings_dialog .settings_row.indent {
+	padding-left: 28px;
+}
+.settings_dialog .settings_row.disabled {
+	opacity: 0.3;
+}
+.settings_dialog .settings_row.disabled label {
+	cursor: default;
+}
+.settings_dialog .settings_text_row {
 	flex-direction: column;
 	align-items: stretch;
 	gap: 4px;
 }
-#pings_dialog input[type=checkbox] {
+.settings_dialog input[type=checkbox] {
 	cursor: pointer;
 	flex: none;
 }
-#pings_dialog input[type=text], #pings_dialog input[type=number], #pings_dialog select, #pings_dialog button:not(.profile_close) {
+.settings_dialog input[type=text], .settings_dialog input[type=number], .settings_dialog select, .settings_dialog button:not(.profile_close) {
 	box-sizing: border-box;
 	padding: 2px 5px;
 	font: inherit;
@@ -1387,14 +1394,53 @@ h2 {
 	border: 1px solid #666;
 	border-radius: 3px;
 }
-#pings_dialog input[type=text] {
+.settings_dialog input[type=text] {
 	width: 100%;
 }
-#pings_dialog button:not(.profile_close) {
+.settings_dialog button:not(.profile_close) {
 	cursor: pointer;
 }
-#pings_dialog button:not(.profile_close):hover, #pings_dialog select:hover {
+.settings_dialog button:not(.profile_close):hover, .settings_dialog select:hover {
 	background: #333;
+}
+/* the admin's ban options in player profiles */
+.profile_ban {
+	display: none;
+	position: absolute;
+	top: 8px;
+	left: 8px; /* across from the close button */
+	z-index: 1;
+	width: 32px;
+	height: 32px;
+	padding: 6px;
+	color: #c33;
+	background: none;
+	border: none;
+	border-radius: 5px;
+	cursor: pointer;
+}
+.profile_ban:hover {
+	color: #f44;
+	background: #553a00;
+}
+body.is_admin .profile_ban {
+	display: block;
+}
+#ban_popup {
+	z-index: 110; /* over the player profile */
+}
+#ban_duration {
+	width: 60px;
+}
+.settings_dialog .ban_buttons {
+	justify-content: flex-end;
+}
+#ban_error {
+	color: #f66;
+}
+#ping_volume {
+	width: 150px;
+	cursor: pointer;
 }
 #ping_players_limit {
 	width: 55px;

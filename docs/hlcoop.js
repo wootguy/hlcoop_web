@@ -130,6 +130,7 @@ const WEBMSG_CHAT_TYPE_WEB_USER = 2;
 const WEBMSG_CHAT_TYPE_SERVER = 3;
 const WEBMSG_CHAT_TYPE_GAME = 4;
 const WEBMSG_CHAT_TYPE_WEB_CLIENTS = 5;
+const WEBMSG_CHAT_TYPE_PRIVATE = 6; // a server message sent only to you
 const WEBMSG_CHAT_TYPE_ERROR = 255;
 const WEBMSG_CHAT_TYPE_GREEN = 256;
 const WEBMSG_CHAT_TYPE_GREY = 257;
@@ -1074,6 +1075,10 @@ function add_message(steamid64, ipStr, name, msg, time, msgType) {
 		chat_msg.classList.add("green");
 		chat_msg.title = "This message was sent by your web browser, and only to you";
 	}
+	if (msgType == WEBMSG_CHAT_TYPE_PRIVATE) {
+		chat_msg.classList.add("grey");
+		chat_msg.title = "This message was sent by the server, and only to you";
+	}
 	if (msgType == WEBMSG_CHAT_TYPE_GREY) {
 		chat_msg.classList.add("grey");
 		chat_msg.title = "This message was sent by your web browser, and only to you";
@@ -1712,6 +1717,7 @@ function parse_auth(view) {
 		g_steamid = steamid64;
 		
 		if (g_steamid == 76561197970806204n) {
+			document.body.classList.add("is_admin"); // shows the ban options in player profiles
 			// w00tguy settings
 			document.querySelectorAll('.chat_settings_option').forEach(el => {
 				el.classList.remove('hidden');
@@ -3180,7 +3186,7 @@ function apply_chat_settings() {
 	
 	["dim_sound_button", "dim_join_button", "dim_map_button", "dim_server_button", "hover_dim_button",
 	"dim_recent_button"].forEach(str => {
-		document.getElementById(str).parentElement.parentElement.classList.toggle("disabled", !g_settings.dim_enable);
+		document.getElementById(str).closest(".settings_row").classList.toggle("disabled", !g_settings.dim_enable);
 		document.getElementById(str).disabled = !g_settings.dim_enable;
 	});
 	
@@ -3641,11 +3647,96 @@ function update_vc_volume() {
 	g_vc_volume /= 100;
 }
 
+// The admin's ban options: a button in player profiles (shown by body.is_admin) that opens a dialog
+// which sends .ban or .punish for the player. The server checks that they came from the admin.
+var g_ban_target_id = "";
+
+function init_ban_dialog() {
+	let content = document.querySelector("#player_profile .content");
+	if (!content) {
+		return;
+	}
+	let button = document.createElement("button");
+	button.className = "profile_ban";
+	button.title = "Ban or punish this player";
+	button.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.5"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4" stroke="currentColor" stroke-width="2.5"/></svg>';
+	button.addEventListener("click", open_ban_dialog);
+	content.insertBefore(button, content.firstChild);
+
+	let popup = document.getElementById("ban_popup");
+	let close = () => popup.style.display = "none";
+	document.getElementById("ban_close").addEventListener("click", close);
+	popup.addEventListener("click", (event) => {
+		if (event.target == popup) {
+			close(); // clicked outside the dialog
+		}
+	});
+
+	document.getElementById("ban_send").addEventListener("click", () => {
+		let mode = document.getElementById("ban_mode").value;
+		let minutes = Math.round(parseFloat(document.getElementById("ban_duration").value) * parseInt(document.getElementById("ban_unit").value));
+		let reason = document.getElementById("ban_reason").value.trim();
+		let error = "";
+		if (!(minutes >= 0)) {
+			error = "Set a duration";
+		} else if (minutes > 50 * 525600) {
+			error = "At most 50 years";
+		} else if (!reason && minutes > 0) {
+			error = "Give a reason";
+		} else if (!send_admin_command("ban;" + g_ban_target_id + ";" + mode + ";" + minutes + ";" + reason)) {
+			error = "Not connected to the server";
+		}
+		document.getElementById("ban_error").textContent = error;
+		if (!error) {
+			close();
+		}
+	});
+	for (const id of ["ban_mode", "ban_duration", "ban_unit", "ban_reason"]) {
+		document.getElementById(id).addEventListener("input", () => {
+			document.getElementById("ban_error").textContent = "";
+			update_ban_button();
+		});
+	}
+	document.getElementById("punish_send").addEventListener("click", () => {
+		if (send_admin_command("punish;" + g_ban_target_id)) {
+			close();
+		} else {
+			document.getElementById("ban_error").textContent = "Not connected to the server";
+		}
+	});
+}
+
+// a duration of 0 kicks (for a ban, if they're in the game) or lifts the ban
+function update_ban_button() {
+	let zero = parseFloat(document.getElementById("ban_duration").value) == 0;
+	let isBan = document.getElementById("ban_mode").value == "0";
+	document.getElementById("ban_send").textContent = !zero ? "Ban" : isBan ? "Kick / unban" : "Unban";
+}
+
+function send_admin_command(command) {
+	if (!g_socket || g_socket.readyState != WebSocket.OPEN) {
+		return false;
+	}
+	g_socket.send(command);
+	return true;
+}
+
+function open_ban_dialog() {
+	g_ban_target_id = g_opened_profile_id;
+	let name = document.querySelector("#player_profile .name").textContent;
+	document.getElementById("ban_name").textContent = name;
+	document.getElementById("ban_reason").value = "";
+	document.getElementById("ban_error").textContent = "";
+	update_ban_button();
+	document.getElementById("ban_popup").style.display = "flex";
+}
+
 async function setup() {
 	load_settings();
 	init_pings();
 	
 	await load_shared_html();
+	init_ban_dialog();
 	await load_map_profile_html();
 	await load_chatsounds();
 	await load_bans();
@@ -3864,6 +3955,20 @@ async function setup() {
 		}
 	});
 	
+	// the Chat settings dialog
+	let chat_popup = document.getElementById("chat_popup");
+	document.getElementById("open_chat_settings").addEventListener("click", (event) => {
+		dropdown_menu.classList.add("hidden");
+		event.stopPropagation();
+		chat_popup.style.display = "flex";
+	});
+	document.getElementById("chat_settings_close").addEventListener("click", () => chat_popup.style.display = "none");
+	chat_popup.addEventListener("click", (event) => {
+		if (event.target == chat_popup) {
+			chat_popup.style.display = "none"; // clicked outside the dialog
+		}
+	});
+
 	document.getElementById("flip_layout_button").addEventListener("click", apply_chat_settings);
 	document.getElementById("dim_enable_button").addEventListener("click", apply_chat_settings);
 	document.getElementById("dim_sound_button").addEventListener("click", apply_chat_settings);
