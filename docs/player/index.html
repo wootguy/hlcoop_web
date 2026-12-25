@@ -30,13 +30,14 @@
 	// Options (query string):
 	//   server=host:port  address shown in the Connect dialog
 	//   connect=1         connect to `server` right away instead of showing the Connect dialog. If
-	//                     this page has a "token" cookie (from logging in to the hlcoop_web site),
-	//                     it's sent in place of the stream password.
+	//                     this page has a "token" cookie (from logging in to the hlcoop_web site)
+	//                     and `server` is in STREAM_RELAYS, it's sent in place of the stream password.
 	//   password=pw       with connect=1: the stream password (instead of the token cookie)
 	//   direct=1          connect to the game server directly instead of through web/serve.py.
 	//                     Assets then come from https://host/<path> (the fastdl server, which must
-	//                     allow this page's origin with CORS) and the stream from wss://host:port,
-	//                     which needs a WebSocket relay in front of the HLTV port.
+	//                     allow this page's origin with CORS) and the stream from the server's relay
+	//                     in STREAM_RELAYS, or wss://host:port for servers that aren't in it, which
+	//                     needs a WebSocket relay in front of the HLTV port.
 	//   skip=world,...    turn parts of playback off for measuring, like the Debug window: world, brushes,
 	//                     models, sprites, effects, dlights, audio
 	//   glcache=0         send every GL call to the browser, without skipping the ones that wouldn't
@@ -65,8 +66,19 @@
 	//                     256 by default on the Raspberry Pi 3's GPU (VideoCore IV), none elsewhere.
 	//   memory=MB         the player's memory: 128 (the default), 256 or 512. It's made at this size and
 	//                     never grows. The website's live view sets it from its launch options.
-	//   stream=url      with direct=1: a WebSocket relay for the stream of `server` (only that
-	//                     address), such as wss://host:3000/hltv from the hlcoop_webserver plugin.
+	//
+	// SECURITY: anyone can send a signed-in player (or the admin) a link to this page, so no option may
+	// choose where the login token goes. There used to be a stream=url option for the relay, and a link
+	// with it could steal the login of whoever clicked it. Don't add it back, or anything like it, even
+	// for testing: use web/serve.py, or edit STREAM_RELAYS in a local copy (see web/README.md).
+
+	// The servers the login token may be sent to, with their WebSocket relays for the stream (the
+	// hlcoop_webserver plugin's /hltv). The addresses match hltv_address in hlcoop_web's shared.js.
+	var STREAM_RELAYS = new Map([
+		['w00tguy.ddns.net:27055', 'wss://w00tguy.ddns.net:3000/hltv'], // Public
+		['w00tguy.ddns.net:27056', 'wss://w00tguy.ddns.net:3001/hltv'], // Stage
+		['127.0.0.1:28015', 'ws://localhost:3000/hltv'], // Local
+	]);
 	var params = new URLSearchParams(location.search);
 	var config = {};
 	if (params.get('server'))
@@ -156,8 +168,9 @@
 			requestAnimationFrame(countFrame);
 		})();
 	}
+	var streamRelay = STREAM_RELAYS.get((config.server || '').toLowerCase());
 	var token = document.cookie.match(/(?:^|; )token=([^;]*)/);
-	if (token && token[1] && token[1] !== 'DELETED')
+	if (streamRelay && token && token[1] && token[1] !== 'DELETED')
 		config.token = decodeURIComponent(token[1]);
 	if (params.get('direct') !== '1') {
 		// web/serve.py relays the stream and proxies fastdl downloads, avoiding CORS and TLS problems
@@ -165,8 +178,8 @@
 		config.streamUrl = ws + '/stream/{host}/{port}';
 		config.assetUrl = location.origin + '/fastdl/{host}/{path}';
 	}
-	else if (params.get('stream')) {
-		config.streamRelay = params.get('stream');
+	else if (streamRelay) {
+		config.streamRelay = streamRelay;
 	}
 
 	// Emscripten's GLFW reads event.keyCode, which follows the keyboard layout, so on AZERTY the movement
